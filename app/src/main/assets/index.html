@@ -282,7 +282,7 @@
 
     <div class="stage">
       <div class="avatar-box">
-        <img id="komi-avatar" src="/idle.png" alt="Komi" />
+        <img id="komi-avatar" src="./idle.png" alt="Komi" />
       </div>
       <div id="thought" class="thought">*holds up notebook* Ready! Add your GIFs anytime.</div>
     </div>
@@ -442,7 +442,7 @@ function shortThought(txt) {
       });
 
       avatar.addEventListener("error", () => {
-        if (!avatar.src.endsWith("/idle.png")) avatar.src = "/idle.png";
+        if (!avatar.src.endsWith("/idle.png")) avatar.src = "./idle.png";
       });
     })();
   </script>
