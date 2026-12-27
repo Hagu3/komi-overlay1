@@ -592,5 +592,22 @@ function shortThought(txt) {
   });
 })();
 </script>
+
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+  const fixImgs = () => {
+    document.querySelectorAll("img").forEach(img => {
+      const alt = (img.getAttribute("alt") || "").toLowerCase();
+      const src = (img.getAttribute("src") || "");
+      if (src.includes("komi") || alt.includes("komi") || img.naturalWidth === 0) {
+        if (!src || img.naturalWidth === 0) img.src = "shy.png";
+      }
+    });
+  };
+  setTimeout(fixImgs, 200);
+  setTimeout(fixImgs, 800);
+});
+</script>
+
 </body>
 </html>
