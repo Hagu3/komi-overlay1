@@ -215,10 +215,18 @@
 
 <style id="komi-safe-spacing">
   html, body {
-    padding-top: 10px !important;
-    padding-bottom: 44px !important;
+    padding-top: 4px !important;
+    padding-bottom: 56px !important;
     box-sizing: border-box;
     min-height: 100dvh;
+  }
+  .header, header, .topbar, .title-bar {
+    margin-top: 0 !important;
+    padding-top: 4px !important;
+  }
+  .input-bar, .composer, .chat-input, [class*="input-row"], [class*="composer"], [style*="position: fixed"][style*="bottom"] {
+    bottom: 28px !important;
+    margin-bottom: 12px !important;
   }
   body.komi-floating .thought-bubble { display: none; }
 </style>
