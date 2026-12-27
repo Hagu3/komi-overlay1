@@ -610,13 +610,15 @@ window.addEventListener("DOMContentLoaded", () => {
 </script>
 
 <script>
-(()=>{const K="komi_friend_gemini_key";const fix=()=>{document.querySelectorAll("img").forEach(i=>{if(!i.src||i.naturalWidth===0)i.src="shy.png";});
-if(document.getElementById("kKeyBox"))return;const d=[...document.querySelectorAll("div,section,aside")].find(e=>/Voice:.*Float:.*Free Will:/s.test(e.textContent||"")&&e.offsetHeight>80);
-const b=document.createElement("div");b.id="kKeyBox";b.style="margin:8px 0;padding:8px;border:1px solid #334155;border-radius:8px;background:#141821;display:flex;gap:6px;";
-b.innerHTML='<input id="kKeyIn" type="password" placeholder="Gemini API key" style="flex:1;padding:6px;background:#0f1117;color:#fff;border:1px solid #334155;border-radius:6px;"><button id="kKeySave" type="button" style="padding:6px 10px;background:#3b82f6;color:#fff;border:0;border-radius:6px;">Save</button>';
-(d||document.body).appendChild(b);const inp=b.querySelector("#kKeyIn");inp.value=localStorage.getItem(K)||"";
-b.querySelector("#kKeySave").onclick=()=>{localStorage.setItem(K,inp.value.trim());alert("Saved");};};
-addEventListener("DOMContentLoaded",fix);setInterval(fix,1000);})();
-</script>
-</body>
-</html>
+(()=>{const K="komi_friend_gemini_key";
+const addKeyUI=()=>{if(document.getElementById("kKeyBox"))return;
+const done=[...document.querySelectorAll("button")].find(b=>/done/i.test((b.textContent||"").trim()));
+const box=document.createElement("div");box.id="kKeyBox";
+box.style="margin:10px 0;padding:10px;border:1px solid #3b82f6;border-radius:10px;background:#141821;display:flex;gap:8px;align-items:center;";
+box.innerHTML='<input id="kKeyIn" type="password" placeholder="Paste Gemini API key" style="flex:1;padding:8px;background:#0f1117;color:#fff;border:1px solid #334155;border-radius:8px;"><button id="kKeySave" type="button" style="padding:8px 12px;background:#3b82f6;color:#fff;border:0;border-radius:8px;">Save</button>';
+if(done&&done.parentElement){done.parentElement.insertAdjacentElement("afterend",box);}
+else{box.style.cssText+="position:fixed;left:12px;right:12px;bottom:84px;z-index:99999;";document.body.appendChild(box);}
+const inp=box.querySelector("#kKeyIn");inp.value=localStorage.getItem(K)||"";
+box.querySelector("#kKeySave").onclick=()=>{localStorage.setItem(K,inp.value.trim());box.querySelector("#kKeySave").textContent="Saved";};};
+setInterval(addKeyUI,600);})();
+</script></body>
