@@ -248,12 +248,7 @@
       fbIndex = 0;
       moodLabel.textContent = safe;
       localStorage.setItem(MOOD_STORE, safe);
-      const SPRITE_MAP = {
-        happy: "sad.png",
-        excited: "sad.png",
-        sad: "happy.png"
-      };
-      avatar.src = `./${SPRITE_MAP[safe] || safe + ".png"}`;
+      avatar.src = `./${safe}.png`;
     }
 
     avatar.addEventListener("load", () => {
@@ -340,7 +335,44 @@
 
     const HIST_STORE = "komi_overlay_hist";
     const NOTE_STORE = "komi_learned_notes";
-    const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-helium", "gemini-2.5-flash-preview"];
+    const MODEL_CACHE_KEY = "komi_gemini_model_cache";
+    let discoveredModels = null;
+
+    async function getCandidateModels(apiKey) {
+      if (Array.isArray(discoveredModels) && discoveredModels.length) return discoveredModels;
+      const cached = (localStorage.getItem(MODEL_CACHE_KEY) || "").trim();
+      const candidates = [];
+      if (cached) candidates.push(cached);
+
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 8000);
+        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
+          headers: { "x-goog-api-key": apiKey },
+          signal: ctrl.signal
+        });
+        clearTimeout(t);
+        if (res.ok) {
+          const data = await res.json();
+          const usable = (data.models || [])
+            .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+            .map((m) => (m.name || "").replace(/^models\//, ""));
+          usable.sort((a, b) => {
+            const score = (x) => (/flash/i.test(x) ? 0 : /pro/i.test(x) ? 1 : 2) + (/preview|exp/i.test(x) ? 5 : 0);
+            return score(a) - score(b);
+          });
+          for (const name of usable) {
+            if (!candidates.includes(name)) candidates.push(name);
+          }
+        }
+      } catch {}
+
+      for (const fallback of ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"]) {
+        if (!candidates.includes(fallback)) candidates.push(fallback);
+      }
+      discoveredModels = candidates;
+      return candidates;
+    }
 
     function loadHist() {
       try { return JSON.parse(localStorage.getItem(HIST_STORE) || "[]").slice(-8); }
@@ -364,7 +396,7 @@
       localStorage.setItem(NOTE_STORE, JSON.stringify(notes.slice(-20)));
     }
 
-    async function postGemini(model, apiKey, contents, systemText, useSearch) {
+    async function postGemini(model, apiKey, contents, systemText, useSearch, apiVer = "v1beta") {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 25000);
       try {
@@ -375,7 +407,7 @@
         if (useSearch) body.tools = [{ google_search: {} }];
 
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          `${apiVer === "v1" ? "https://generativelanguage.googleapis.com/v1" : "https://generativelanguage.googleapis.com/v1beta"}/models/${model}:generateContent`,
           {
             method: "POST",
             headers: {
@@ -429,10 +461,12 @@
       let reply = "";
       let lastErr = "";
 
-      for (const model of GEMINI_MODELS) {
+      const modelsToTry = await getCandidateModels(apiKey);
+      for (const model of modelsToTry) {
         for (const useSearch of [true, false]) {
           try {
-            const out = await postGemini(model, apiKey, contents, systemText, useSearch);
+            let out = await postGemini(model, apiKey, contents, systemText, useSearch, "v1beta");
+            if (!out.ok && out.status === 404) out = await postGemini(model, apiKey, contents, systemText, useSearch, "v1");
             if (!out.ok) {
               lastErr = `API ${out.status} (${model}): ${(out.data?.error?.message || out.raw || "").slice(0, 120)}`;
               if (useSearch && (out.status === 400 || out.status === 404)) continue;
@@ -442,6 +476,7 @@
             const parts = out.data?.candidates?.[0]?.content?.parts || [];
             reply = parts.map((p) => p.text || "").join("").trim();
             if (reply) {
+              localStorage.setItem(MODEL_CACHE_KEY, model);
               lastErr = "";
               break;
             }
