@@ -665,7 +665,7 @@ setInterval(addKeyUI,600);})();
     btn.id = "komi3d-toggle";
     btn.type = "button";
     btn.textContent = "3D";
-    btn.style.cssText = "position:fixed;top:12px;right:12px;z-index:9999;padding:6px 10px;border-radius:8px;border:1px solid #3b82f6;background:#141821;color:#fff;";
+    btn.style.cssText = "padding:8px 12px;border-radius:8px;border:1px solid #3b82f6;background:#141821;color:#fff;";
 
     const viewer = document.createElement("model-viewer");
     viewer.id = "komi3d-viewer";
@@ -690,7 +690,9 @@ setInterval(addKeyUI,600);})();
     }
 
     btn.onclick = () => setMode(localStorage.getItem(MODE_KEY) === "3d" ? "2d" : "3d");
-    document.body.appendChild(btn);
+    const keyBox = document.getElementById("kKeyBox");
+    if (keyBox) keyBox.appendChild(btn);
+    else document.body.appendChild(btn);
     img.insertAdjacentElement("afterend", viewer);
     if (localStorage.getItem(MODE_KEY) === "3d") setMode("3d");
   }
@@ -719,7 +721,14 @@ setInterval(addKeyUI,600);})();
     return origFetch(input, init);
   };
 
-  setInterval(ensure3DUI, 700);
+  setInterval(() => {
+    ensure3DUI();
+    const keyBox = document.getElementById("kKeyBox");
+    const btn = document.getElementById("komi3d-toggle");
+    if (keyBox && btn && btn.parentElement !== keyBox) {
+      keyBox.appendChild(btn);
+    }
+  }, 700);
 })();
 </script>
 
