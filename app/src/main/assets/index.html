@@ -214,9 +214,13 @@
   </style>
 
 <style id="komi-safe-spacing">
-  html, body { padding-top: env(safe-area-inset-top, 28px); padding-bottom: env(safe-area-inset-bottom, 24px); box-sizing: border-box; }
-  [class*="stage"], [class*="hero"], [class*="avatar-row"] { gap: 4px !important; column-gap: 4px !important; }
-  [class*="thought"], [class*="bubble"], [class*="notebook"] { margin-left: 0 !important; gap: 4px !important; }
+  html, body {
+    padding-top: 10px !important;
+    padding-bottom: 44px !important;
+    box-sizing: border-box;
+    min-height: 100dvh;
+  }
+  body.komi-floating .thought-bubble { display: none; }
 </style>
 
 </head>
