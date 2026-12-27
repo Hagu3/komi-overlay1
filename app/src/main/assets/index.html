@@ -619,7 +619,7 @@ box.innerHTML='<input id="kKeyIn" type="password" placeholder="Paste Gemini API 
 if(done&&done.parentElement){done.parentElement.insertAdjacentElement("afterend",box);}
 else{box.style.cssText+="position:fixed;left:12px;right:12px;bottom:84px;z-index:99999;";document.body.appendChild(box);}
 const inp=box.querySelector("#kKeyIn");inp.value=localStorage.getItem(K)||"";
-box.querySelector("#kKeySave").onclick=()=>{localStorage.setItem(K,inp.value.trim());box.querySelector("#kKeySave").textContent="Saved";};};
+box.querySelector("#kKeySave").onclick=()=>{const v=inp.value.trim();localStorage.setItem(K,v);window.dispatchEvent(new CustomEvent("komi-key-saved",{detail:v}));box.querySelector("#kKeySave").textContent="Saved";};};
 setInterval(addKeyUI,600);})();
 </script>
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
@@ -770,6 +770,24 @@ setInterval(addKeyUI,600);})();
       img.addEventListener("error", () => showStatus("2D img failed: " + img.getAttribute("src")));
     }
   }, 800);
+})();
+</script>
+
+
+<script id="komiKeySync">
+(() => {
+  const SRC = "komi_friend_gemini_key";
+  const ALIASES = ["gemini_api_key", "GEMINI_API_KEY", "komi_gemini_key", "apiKey"];
+  const sync = () => {
+    const val = (localStorage.getItem(SRC) || "").trim();
+    if (!val) return;
+    for (const k of ALIASES) {
+      if (localStorage.getItem(k) !== val) localStorage.setItem(k, val);
+    }
+  };
+  sync();
+  window.addEventListener("komi-key-saved", sync);
+  setInterval(sync, 1000);
 })();
 </script>
 
