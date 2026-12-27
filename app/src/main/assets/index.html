@@ -215,9 +215,9 @@
 
 <style id="komi-safe-spacing">
   html, body {
-    height: 100dvh;
+    height: 100%;
     margin: 0;
-    padding: 4px 0 8px 0 !important;
+    padding: 6px 0 6px 0 !important;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -230,7 +230,6 @@
   }
   .stage, [class*="stage"], [class*="avatar-row"] {
     flex: 0 0 auto;
-    min-height: 120px;
     align-items: flex-start !important;
     gap: 2px !important;
     column-gap: 2px !important;
@@ -242,7 +241,7 @@
   }
   .messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"] {
     flex: 1 1 auto;
-    min-height: 110px;
+    min-height: 0;
     overflow-y: auto !important;
   }
   .actions, .quick-actions, [class*="quick-action"] {
@@ -253,7 +252,7 @@
     bottom: auto !important;
     flex: 0 0 auto;
     margin-top: 6px !important;
-    margin-bottom: 4px !important;
+    margin-bottom: 2px !important;
   }
   body.komi-floating .thought-bubble { display: none; }
 </style>
