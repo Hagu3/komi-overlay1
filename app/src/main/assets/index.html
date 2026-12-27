@@ -621,4 +621,106 @@ else{box.style.cssText+="position:fixed;left:12px;right:12px;bottom:84px;z-index
 const inp=box.querySelector("#kKeyIn");inp.value=localStorage.getItem(K)||"";
 box.querySelector("#kKeySave").onclick=()=>{localStorage.setItem(K,inp.value.trim());box.querySelector("#kKeySave").textContent="Saved";};};
 setInterval(addKeyUI,600);})();
-</script></body>
+</script>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+<script>
+(() => {
+  const NOTE_KEY = "komi_learned_notes";
+  const MODE_KEY = "komi_view_mode";
+
+  function loadNotes() {
+    try { return JSON.parse(localStorage.getItem(NOTE_KEY) || "[]"); } catch { return []; }
+  }
+  function saveNote(text) {
+    const clean = (text || "").trim().slice(0, 240);
+    if (!clean) return;
+    const notes = loadNotes();
+    if (!notes.includes(clean)) notes.push(clean);
+    while (notes.length > 40) notes.shift();
+    localStorage.setItem(NOTE_KEY, JSON.stringify(notes));
+  }
+
+  // Expose helper for your chat prompt builder
+  window.komiMemory = { loadNotes, saveNote };
+
+  // Intercept remember/learn phrases in user inputs if present
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    const input = form && form.querySelector("input, textarea");
+    if (!input) return;
+    const v = input.value.trim();
+    const m = v.match(/^(?:remember|learn that|note that)\s+(.+)/i);
+    if (m) saveNote(m[1]);
+  }, true);
+
+  function ensure3DUI() {
+    if (document.getElementById("komi3d-toggle")) return;
+    const img = document.querySelector("img");
+    if (!img || !img.parentElement) return;
+
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "position:relative;display:inline-block;";
+
+    const btn = document.createElement("button");
+    btn.id = "komi3d-toggle";
+    btn.type = "button";
+    btn.textContent = "3D";
+    btn.style.cssText = "position:fixed;top:12px;right:12px;z-index:9999;padding:6px 10px;border-radius:8px;border:1px solid #3b82f6;background:#141821;color:#fff;";
+
+    const viewer = document.createElement("model-viewer");
+    viewer.id = "komi3d-viewer";
+    viewer.src = "komi.glb";
+    viewer.setAttribute("camera-controls", "");
+    viewer.setAttribute("auto-rotate", "");
+    viewer.setAttribute("shadow-intensity", "0.7");
+    viewer.style.cssText = "display:none;width:260px;height:320px;background:transparent;";
+
+    viewer.addEventListener("error", () => {
+      viewer.style.display = "none";
+      img.style.display = "";
+      btn.textContent = "2D (3D err)";
+    });
+
+    function setMode(mode) {
+      localStorage.setItem(MODE_KEY, mode);
+      const is3D = mode === "3d";
+      viewer.style.display = is3D ? "block" : "none";
+      img.style.display = is3D ? "none" : "";
+      btn.textContent = is3D ? "2D" : "3D";
+    }
+
+    btn.onclick = () => setMode(localStorage.getItem(MODE_KEY) === "3d" ? "2d" : "3d");
+    document.body.appendChild(btn);
+    img.insertAdjacentElement("afterend", viewer);
+    if (localStorage.getItem(MODE_KEY) === "3d") setMode("3d");
+  }
+
+  // Patch fetch for Gemini generateContent to include google_search grounding + learned notes
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    if (url.includes("generativelanguage.googleapis.com") && init && typeof init.body === "string") {
+      try {
+        const body = JSON.parse(init.body);
+        body.tools = Array.isArray(body.tools) ? body.tools : [];
+        if (!body.tools.some(t => t && "google_search" in t)) {
+          body.tools.push({ google_search: {} });
+        }
+        const notes = loadNotes();
+        if (notes.length) {
+          const memText = "Learned user notes: " + notes.join(" | ");
+          body.system_instruction = body.system_instruction || { parts: [] };
+          body.system_instruction.parts = body.system_instruction.parts || [];
+          body.system_instruction.parts.push({ text: memText });
+        }
+        init = { ...init, body: JSON.stringify(body) };
+      } catch {}
+    }
+    return origFetch(input, init);
+  };
+
+  setInterval(ensure3DUI, 700);
+})();
+</script>
+
+</body>
