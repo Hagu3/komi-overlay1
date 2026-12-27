@@ -39,18 +39,18 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 24
-            y = 260
+            x = dp(12)
+            y = dp(110)
         }
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 8, 8, 8)
+            setPadding(dp(2), dp(2), dp(2), dp(2))
         }
 
         val avatar = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(72), dp(112))
+            layoutParams = LinearLayout.LayoutParams(dp(56), dp(88))
             scaleType = ImageView.ScaleType.FIT_CENTER
             runCatching {
                 assets.open("idle.png").use { setImageBitmap(BitmapFactory.decodeStream(it)) }
@@ -59,15 +59,15 @@ class OverlayService : Service() {
 
         val thought = TextView(this).apply {
             text = "*holds up notebook*"
-            textSize = 12f
+            textSize = 11.5f
             setTextColor(Color.parseColor("#E5E7EB"))
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            maxWidth = dp(190)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            maxWidth = dp(170)
             isClickable = false
             isFocusable = false
             background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor("#CC10182B"))
+                cornerRadius = dp(14).toFloat()
+                setColor(Color.parseColor("#D910182B"))
                 setStroke(dp(1), Color.parseColor("#233863"))
             }
             setOnTouchListener { _, _ -> false }
@@ -79,7 +79,7 @@ class OverlayService : Service() {
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(8) }
+            ).apply { leftMargin = dp(4) }
         )
 
         var dx = 0f
