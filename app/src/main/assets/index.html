@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Komi Overlay</title>
+  <style>
+    :root {
+      --bg: #0e1117;
+      --surface: #151a23;
+      --surface-2: #1d2330;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b6ef6;
+      --user-bg: #1f6f50;
+      --bot-bg: #1c222e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      padding: 10px;
+      gap: 8px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      flex: 0 0 auto;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .title {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .mood {
+      color: #34d399;
+      font-size: 12px;
+    }
+
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* Stage: Komi left + thought bubble side-by-side */
+    .stage {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      padding: 4px 6px 4px 0;
+      min-height: 120px;
+      max-height: 28vh;
+      flex: 0 1 auto;
+    }
+
+    .avatar-box {
+      width: auto;
+      height: 100%;
+      max-height: 185px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      margin: 0;
+      padding: 0;
+      flex: 0 0 auto;
+    }
+
+    #komi-avatar {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+
+    .thought {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin-left: -14px;
+      background: var(--surface);
+      border: 1px solid rgba(59, 110, 246, 0.45);
+      border-radius: 16px;
+      padding: 10px 13px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text);
+      max-height: 130px;
+      overflow-y: auto;
+      overflow-wrap: break-word;
+      word-break: normal;
+      z-index: 2;
+    }
+
+    /* Fixed chat box */
+    .chat-box {
+      flex: 1 1 auto;
+      min-height: 140px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 8px 12px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.35;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--user-bg);
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--bot-bg);
+      border: 1px solid var(--border);
+    }
+
+    /* Quick actions */
+    .quick-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 0;
+      flex: 0 0 auto;
+      scrollbar-width: none;
+    }
+
+    .quick-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .quick-bar button {
+      flex: 0 0 auto;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    /* Ask Komi composer */
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 6px 8px 6px 14px;
+      flex: 0 0 auto;
+    }
+
+    #prompt {
+      flex: 1 1 auto;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.35;
+      resize: none;
+      min-height: 24px;
+      max-height: 110px;
+      padding: 5px 0;
+    }
+
+    #send {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+
+    /* Settings sheet */
+    .sheet {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      align-items: flex-end;
+      z-index: 100;
+    }
+
+    .sheet.open {
+      display: flex;
+    }
+
+    .sheet-card {
+      width: 100%;
+      background: var(--surface);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      border-top: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sheet-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sheet-card button.toggle {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title-wrap">
+        <span class="title">Shouko Komi</span>
+        <span id="mood" class="mood">neutral</span>
+      </div>
+      <button id="open-settings" class="btn" type="button">Settings</button>
+    </div>
+
+    <div class="stage">
+      <div class="avatar-box">
+        <img id="komi-avatar" src="/idle.png" alt="Komi" />
+      </div>
+      <div id="thought" class="thought">*holds up notebook* Ready! Add your GIFs anytime.</div>
+    </div>
+
+    <div id="chat" class="chat-box"></div>
+
+    <div class="quick-bar" id="quick-bar">
+      <button type="button" data-cmd="light on">Light ON</button>
+      <button type="button" data-cmd="light off">Light OFF</button>
+      <button type="button" data-cmd="brightness high">Bright High</button>
+      <button type="button" data-cmd="brightness low">Bright Low</button>
+      <button type="button" data-cmd="battery">Battery</button>
+    </div>
+
+    <div class="composer">
+      <textarea id="prompt" rows="1" placeholder="Ask Komi"></textarea>
+      <button id="send" type="button" aria-label="Send">&#8593;</button>
+    </div>
+  </div>
+
+  <div id="settings-sheet" class="sheet">
+    <div class="sheet-card">
+      <div class="sheet-row">
+        <strong>Settings</strong>
+        <button id="close-settings" class="btn" type="button">Done</button>
+      </div>
+      <button id="toggle-voice" class="toggle" type="button">Voice: ON</button>
+      <button id="toggle-float" class="toggle" type="button">Float: OFF</button>
+      <button id="toggle-fw" class="toggle" type="button">Free Will: ON</button>
+    </div>
+  </div>
+
+  <script src="/emotions.js"></script>
+  <script>
+    (function () {
+      const chat = document.getElementById("chat");
+      const thought = document.getElementById("thought");
+function shortThought(txt) {
+  const s = String(txt || "").replace(/\s+/g, " ").trim();
+  const cut = s.split(/\*\*Ingredients/i)[0].trim() || s;
+  if (cut.length <= 115) return cut;
+  const end = cut.slice(0, 115).search(/[.!?](?=\s|$)/);
+  return end > 25 ? cut.slice(0, end + 1) : cut.slice(0, 112).trimEnd() + "…";
+}
+      const mood = document.getElementById("mood");
+      const avatar = document.getElementById("komi-avatar");
+      const prompt = document.getElementById("prompt");
+      const send = document.getElementById("send");
+
+      const sheet = document.getElementById("settings-sheet");
+      const openSettings = document.getElementById("open-settings");
+      const closeSettings = document.getElementById("close-settings");
+      const tVoice = document.getElementById("toggle-voice");
+      const tFloat = document.getElementById("toggle-float");
+      const tFw = document.getElementById("toggle-fw");
+
+      let voiceOn = true;
+      let fwOn = true;
+      let floatOn = false;
+
+      function appendMsg(role, text) {
+        const el = document.createElement("div");
+        el.className = "msg " + role;
+        el.textContent = text;
+        chat.appendChild(el);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      function applyEmotion(name) {
+        if (!name) return;
+        mood.textContent = name;
+        if (window.KomiEmotions && typeof window.KomiEmotions.set === "function") {
+          window.KomiEmotions.set(name, avatar);
+        } else {
+          avatar.src = "/" + name + ".png";
+        }
+      }
+
+      async function sendCommand(text) {
+        const clean = (text || "").trim();
+        if (!clean) return;
+        appendMsg("user", clean);
+
+        try {
+          const res = await fetch("/api/command", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: clean, message: clean, command: clean })
+          });
+          const raw = await res.text();
+          let reply = raw;
+          let emotion = "";
+          try {
+            const data = JSON.parse(raw);
+            reply = data.reply || data.response || data.message || data.text || raw;
+            emotion = data.emotion || data.mood || "";
+          } catch (_) {}
+          reply = String(reply || "").trim() || "... (Komi nods softly.)";
+          appendMsg("bot", reply);
+          thought.textContent = shortThought(reply);
+          if (emotion) applyEmotion(emotion);
+        } catch (err) {
+          const fallback = "... (Could not reach server on :5000)";
+          appendMsg("bot", fallback);
+          thought.textContent = shortThought(fallback);
+        }
+      }
+
+      send.addEventListener("click", () => {
+        const text = prompt.value;
+        prompt.value = "";
+        prompt.style.height = "auto";
+        sendCommand(text);
+      });
+
+      prompt.addEventListener("input", () => {
+        prompt.style.height = "auto";
+        prompt.style.height = Math.min(prompt.scrollHeight, 110) + "px";
+      });
+
+      prompt.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          send.click();
+        }
+      });
+
+      document.getElementById("quick-bar").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-cmd]");
+        if (btn) sendCommand(btn.dataset.cmd);
+      });
+
+      openSettings.addEventListener("click", () => sheet.classList.add("open"));
+      closeSettings.addEventListener("click", () => sheet.classList.remove("open"));
+      sheet.addEventListener("click", (e) => {
+        if (e.target === sheet) sheet.classList.remove("open");
+      });
+
+      tVoice.addEventListener("click", () => {
+        voiceOn = !voiceOn;
+        tVoice.textContent = "Voice: " + (voiceOn ? "ON" : "OFF");
+        sendCommand(voiceOn ? "voice on" : "voice off");
+      });
+
+      tFw.addEventListener("click", () => {
+        fwOn = !fwOn;
+        tFw.textContent = "Free Will: " + (fwOn ? "ON" : "OFF");
+        sendCommand(fwOn ? "freewill on" : "freewill off");
+      });
+
+      tFloat.addEventListener("click", () => {
+        floatOn = !floatOn;
+        tFloat.textContent = "Float: " + (floatOn ? "ON" : "OFF");
+        if (window.AndroidBridge && typeof window.AndroidBridge.toggleFloat === "function") {
+          window.AndroidBridge.toggleFloat();
+        }
+      });
+
+      avatar.addEventListener("error", () => {
+        if (!avatar.src.endsWith("/idle.png")) avatar.src = "/idle.png";
+      });
+    })();
+  </script>
+<script>
+(function() {
+  const SPRITES = {
+    shy: "shy.png",
+    happy: "happy.png",
+    sad: "sad.png",
+    angry: "angry.png",
+    loved: "excited.png",
+    neutral: "idle.png",
+    thinking: "thinking.png",
+    surprised: "surprised.png",
+    nervous: "nervous.png",
+    pout: "pout.png",
+    sleepy: "sleepy.png"
+  };
+
+  const KEY_STORE = "komi_friend_gemini_key";
+  const MEM_STORE = "komi_friend_memories";
+  const HIST_STORE = "komi_friend_history";
+
+  function applySprite(emotion) {
+    const file = SPRITES[(emotion || "shy").toLowerCase()] || "shy.png";
+    const img = document.querySelector("#sprite img, .sprite img, img[id*='sprite'], img[id*='komi']");
+    if (img) {
+      img.src = file;
+      return;
+    }
+    const box = document.getElementById("sprite") || document.querySelector(".sprite");
+    if (box) {
+      box.innerHTML = `<img src="${file}" alt="${emotion}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;">`;
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    applySprite("shy");
+
+    // Add a lightweight Settings API key bar if no key input exists yet
+    if (!document.getElementById("friendGeminiKey")) {
+      const bar = document.createElement("div");
+      bar.style.cssText = "display:flex;gap:6px;padding:8px 12px;background:#131720;border-bottom:1px solid #2c3344;align-items:center;";
+      bar.innerHTML = `
+        <input id="friendGeminiKey" type="password" placeholder="Friend Gemini API Key (saved on device)"
+          style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid #2c3344;background:#0f1117;color:#eef2ff;font-size:12px;">
+        <button id="saveFriendKey" type="button"
+          style="padding:7px 12px;border-radius:8px;border:1px solid #2c3344;background:#222836;color:#eef2ff;font-size:12px;">Save Key</button>
+      `;
+      document.body.insertBefore(bar, document.body.children[1] || null);
+
+      const input = document.getElementById("friendGeminiKey");
+      input.value = localStorage.getItem(KEY_STORE) || "";
+      document.getElementById("saveFriendKey").onclick = () => {
+        localStorage.setItem(KEY_STORE, input.value.trim());
+        alert("Saved Gemini API key on this phone.");
+      };
+    }
+
+    // Intercept /api/command calls when local Flask server isn't reachable
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async (url, opts = {}) => {
+      const u = String(url);
+      if (!u.includes("/api/command")) {
+        return origFetch(url, opts);
+      }
+      try {
+        const res = await origFetch(url, opts);
+        if (res.ok) return res;
+      } catch (_) {}
+
+      let text = "";
+      try {
+        const body = JSON.parse(opts.body || "{}");
+        text = String(body.text || "").trim();
+      } catch (_) {}
+
+      const mems = JSON.parse(localStorage.getItem(MEM_STORE) || "[]");
+      const low = text.toLowerCase();
+      if (low === "what do you remember") {
+        const reply = mems.length ? `*holds up notebook* I remember: ${mems.join("; ")}` : "*checks notebook* Nothing saved yet.";
+        applySprite("happy");
+        return new Response(JSON.stringify({ reply, emotion: "happy", mood: "happy", provider: "local-storage" }), {
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      if (low === "forget everything") {
+        localStorage.removeItem(MEM_STORE);
+        localStorage.removeItem(HIST_STORE);
+        applySprite("neutral");
+        return new Response(JSON.stringify({ reply: "*closes notebook gently* Memories cleared.", emotion: "neutral", mood: "neutral", provider: "local-storage" }), {
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+
+      if (low.startsWith("remember ") || ["my name is ", "i like ", "i love ", "my favorite "].some(t => low.includes(t))) {
+        const fact = text.replace(/^remember\s+/i, "").trim();
+        if (fact && !mems.includes(fact)) {
+          mems.push(fact);
+          localStorage.setItem(MEM_STORE, JSON.stringify(mems.slice(-40)));
+        }
+      }
+
+      const apiKey = (localStorage.getItem(KEY_STORE) || "").trim();
+      if (!apiKey) {
+        applySprite("shy");
+        return new Response(JSON.stringify({
+          reply: "*holds up notebook* Paste a Gemini API key in the bar above so I can reply on this phone.",
+          emotion: "shy",
+          mood: "shy",
+          provider: "standalone-prompt"
+        }), { headers: { "Content-Type": "application/json" } });
+      }
+
+      const hist = JSON.parse(localStorage.getItem(HIST_STORE) || "[]").slice(-8);
+      const sys = "You are Shouko Komi from Komi Can't Communicate. Reply gently in 1-3 short sentences (longer for recipes/steps). Start with [emotion:shy|happy|sad|angry|loved|neutral]." +
+        (mems.length ? "\nMemories: " + mems.slice(-20).join("; ") : "");
+
+      const gRes = await origFetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sys }] },
+            contents: [
+              ...hist.map(h => ({ role: h.role === "assistant" ? "model" : "user", parts: [{ text: h.content }] })),
+              { role: "user", parts: [{ text }] }
+            ]
+          })
+        }
+      );
+      const gData = await gRes.json();
+      const raw = (gData?.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").trim() || "...";
+      const match = raw.match(/^\[emotion:([a-z]+)\]\s*/i);
+      const emotion = match ? match[1].toLowerCase() : "shy";
+      const reply = raw.replace(/^\[emotion:[a-z]+\]\s*/i, "").trim();
+
+      hist.push({ role: "user", content: text }, { role: "assistant", content: reply });
+      localStorage.setItem(HIST_STORE, JSON.stringify(hist.slice(-8)));
+      applySprite(emotion);
+
+      return new Response(JSON.stringify({ reply, emotion, mood: emotion, provider: "gemini-standalone" }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    };
+  });
+})();
+</script>
+</body>
+</html>
