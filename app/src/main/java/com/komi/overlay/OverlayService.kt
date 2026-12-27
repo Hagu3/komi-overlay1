@@ -31,16 +31,20 @@ class OverlayService : Service() {
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
+        val topSafe = dp(96)
+        val bottomSafe = dp(120)
+        val metrics = resources.displayMetrics
+
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             flag,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = dp(12)
-            y = dp(110)
+            y = dp(130)
         }
 
         val row = LinearLayout(this).apply {
@@ -62,7 +66,7 @@ class OverlayService : Service() {
             textSize = 11.5f
             setTextColor(Color.parseColor("#E5E7EB"))
             setPadding(dp(10), dp(6), dp(10), dp(6))
-            maxWidth = dp(170)
+            maxWidth = dp(165)
             isClickable = false
             isFocusable = false
             background = GradientDrawable().apply {
@@ -92,8 +96,10 @@ class OverlayService : Service() {
                     dx = e.rawX; dy = e.rawY; sx = lp.x; sy = lp.y; true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    lp.x = (sx + (e.rawX - dx)).toInt().coerceAtLeast(0)
-                    lp.y = (sy + (e.rawY - dy)).toInt().coerceAtLeast(0)
+                    val maxX = (metrics.widthPixels - row.width).coerceAtLeast(0)
+                    val maxY = (metrics.heightPixels - row.height - bottomSafe).coerceAtLeast(topSafe)
+                    lp.x = (sx + (e.rawX - dx)).toInt().coerceIn(0, maxX)
+                    lp.y = (sy + (e.rawY - dy)).toInt().coerceIn(topSafe, maxY)
                     windowManager?.updateViewLayout(row, lp); true
                 }
                 else -> false

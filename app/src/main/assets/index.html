@@ -212,6 +212,13 @@
     }
     .primary { background: var(--blue); border-color: var(--blue); color: #fff; }
   </style>
+
+<style id="komi-safe-spacing">
+  html, body { padding-top: env(safe-area-inset-top, 28px); padding-bottom: env(safe-area-inset-bottom, 24px); box-sizing: border-box; }
+  [class*="stage"], [class*="hero"], [class*="avatar-row"] { gap: 4px !important; column-gap: 4px !important; }
+  [class*="thought"], [class*="bubble"], [class*="notebook"] { margin-left: 0 !important; gap: 4px !important; }
+</style>
+
 </head>
 <body>
   <div class="app-title">Komi Overlay</div>
