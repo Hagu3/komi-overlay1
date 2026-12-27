@@ -3,14 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Shouko Komi</title>
+  <title>Komi Overlay</title>
   <style>
     :root {
-      --bg: #0f1117;
-      --panel: #161b26;
-      --border: #283247;
+      --bg: #0b0d12;
+      --card: #151922;
+      --card-2: #1c2230;
+      --border: #2a3242;
       --text: #e5e7eb;
-      --accent: #3b82f6;
+      --muted: #9ca3af;
+      --green: #166534;
+      --blue: #2563eb;
     }
     * { box-sizing: border-box; }
     body {
@@ -22,106 +25,142 @@
       display: flex;
       flex-direction: column;
     }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 16px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
+    .app-title {
+      font-size: 22px;
+      font-weight: 600;
+      padding: 14px 16px 6px;
     }
-    .title { font-weight: 600; font-size: 16px; }
-    .mood { color: #34d399; font-size: 13px; margin-left: 8px; }
-    button {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 14px;
-      font-size: 14px;
-    }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    main {
+    .wrap {
       flex: 1;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      padding: 14px;
-      max-width: 720px;
+      padding: 8px 14px 14px;
+      max-width: 760px;
       width: 100%;
       margin: 0 auto;
     }
-    .stage {
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px 16px;
+    }
+    .top-bar {
       display: flex;
       align-items: center;
-      gap: 14px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      min-height: 200px;
+      justify-content: space-between;
+      gap: 12px;
     }
-        model-viewer#komi-3d {
-      width: 132px;
-      height: 196px;
-      flex-shrink: 0;
-      display: none;
-      background: #0b0e14;
-      border-radius: 12px;
+    .char-name { font-size: 18px; font-weight: 600; }
+    .mood-tag { color: #34d399; font-size: 15px; margin-left: 8px; }
+    button {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 9px 18px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .stage-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 16px;
+      padding: 4px 2px;
     }
     #komi-avatar {
-      width: 130px;
-      height: 190px;
+      width: 118px;
+      height: 220px;
       object-fit: contain;
       flex-shrink: 0;
     }
-    .bubble {
+    .thought-bubble {
       flex: 1;
-      background: #111827;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
+      min-width: 0;
+      background: #10182b;
+      border: 1px solid #233863;
+      border-radius: 22px;
+      padding: 16px 18px;
+      font-size: 15px;
       line-height: 1.45;
-      font-size: 14px;
+      white-space: pre-wrap;
     }
-    .mood-bar { display: flex; flex-wrap: wrap; gap: 6px; }
-    .mood-bar button { padding: 6px 10px; font-size: 12px; }
-    .chat-log {
+    .chat-card {
       flex: 1;
-      min-height: 180px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
+      min-height: 260px;
+      max-height: 52vh;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      overflow-y: auto;
+      gap: 12px;
     }
     .msg {
-      max-width: 82%;
-      padding: 9px 12px;
-      border-radius: 12px;
-      line-height: 1.4;
+      max-width: 86%;
+      padding: 14px 16px;
+      border-radius: 20px;
+      font-size: 15px;
+      line-height: 1.45;
       white-space: pre-wrap;
-      font-size: 14px;
     }
-    .msg.user { align-self: flex-end; background: #1d4ed8; color: #fff; }
-    .msg.bot { align-self: flex-start; background: #111827; border: 1px solid var(--border); }
-    .composer { display: flex; gap: 8px; }
-    input {
-      flex: 1;
-      background: #0b0e14;
-      color: var(--text);
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--card-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 14px;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--green);
+      color: #f0fdf4;
+    }
+    .actions-row {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .actions-row button {
+      flex: 0 0 auto;
+      padding: 10px 14px;
+      font-size: 13px;
+      background: var(--card);
+    }
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 10px 8px 18px;
+    }
+    .composer input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 16px;
+    }
+    .send-btn {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
     }
     #status {
       min-height: 16px;
-      font: 11px/1.3 monospace;
+      font: 12px/1.3 monospace;
       color: #fca5a5;
+      padding: 0 6px;
     }
     .backdrop {
       position: fixed;
@@ -134,45 +173,72 @@
     .backdrop.open { display: flex; }
     .drawer {
       width: 100%;
-      max-width: 720px;
+      max-width: 760px;
       margin: 0 auto;
-      background: var(--panel);
+      background: var(--card);
       border-top: 1px solid var(--border);
-      border-radius: 20px 20px 0 0;
+      border-radius: 24px 24px 0 0;
       padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .drawer input {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .primary { background: var(--blue); border-color: var(--blue); color: #fff; }
   </style>
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
-  <header>
-    <div>
-      <span class="title">Shouko Komi</span>
-      <span id="moodLabel" class="mood">shy</span>
+  <div class="app-title">Komi Overlay</div>
+
+  <div class="wrap">
+    <div class="card top-bar">
+      <div>
+        <span class="char-name">Shouko Komi</span>
+        <span id="moodLabel" class="mood-tag">happy</span>
+      </div>
+      <button id="openSettings" type="button">Settings</button>
     </div>
-    <button id="openSettings" type="button">Settings</button>
-  </header>
 
-  <main>
-    <section class="stage">
-      <img id="komi-avatar" src="./shy.png" alt="Komi" />
-      <model-viewer id="komi-3d" src="./komi.glb" camera-controls auto-rotate shadow-intensity="0.8" alt="Komi 3D"></model-viewer>
-      <div id="speech" class="bubble">*holds up notebook* Ready when you are.</div>
-    </section>
+    <div class="stage-row">
+      <img id="komi-avatar" src="./happy.png" alt="Komi" />
+      <div id="speech" class="thought-bubble">*holds up notebook* Ready when you are.</div>
+    </div>
 
-    <div id="moodBar" class="mood-bar"></div>
-    <section id="chatLog" class="chat-log"></section>
+    <div id="chatLog" class="card chat-card"></div>
+
+    <div class="actions-row">
+      <button id="lightOnBtn" type="button">Light ON</button>
+      <button id="lightOffBtn" type="button">Light OFF</button>
+      <button id="brightHighBtn" type="button">Bright High</button>
+      <button id="brightLowBtn" type="button">Bright Low</button>
+      <button id="batteryBtn" type="button">Battery</button>
+    </div>
 
     <form id="chatForm" class="composer">
       <input id="chatInput" type="text" placeholder="Ask Komi" autocomplete="off" />
-      <button class="primary" type="submit">Send</button>
+      <button class="send-btn" type="submit" aria-label="Send">&#8593;</button>
     </form>
+
     <div id="status"></div>
-  </main>
+  </div>
 
   <div id="backdrop" class="backdrop">
     <div class="drawer">
@@ -184,6 +250,10 @@
         <input id="apiKeyInput" type="password" placeholder="Gemini API key" autocomplete="off" />
         <button id="saveKeyBtn" class="primary" type="button">Save</button>
       </div>
+      <div class="toggle-row">
+        <span>Float</span>
+        <button id="floatBtn" type="button">OFF</button>
+      </div>
       <button id="clearChatBtn" type="button">Clear Chat</button>
     </div>
   </div>
@@ -192,15 +262,15 @@
     const KEY_STORE = "komi_friend_gemini_key";
     const HIST_STORE = "komi_overlay_hist";
     const MODEL_STORE = "komi_gemini_model_cache";
+    const FLOAT_STORE = "komi_float_on";
     const MOODS = [
-      "shy", "idle", "happy", "excited", "sad", "angry",
+      "happy", "shy", "idle", "excited", "sad", "angry",
       "nervous", "pout", "sleepy", "surprised", "thinking"
     ];
 
     const avatar = document.getElementById("komi-avatar");
     const moodLabel = document.getElementById("moodLabel");
     const speech = document.getElementById("speech");
-    const moodBar = document.getElementById("moodBar");
     const chatLog = document.getElementById("chatLog");
     const chatForm = document.getElementById("chatForm");
     const chatInput = document.getElementById("chatInput");
@@ -208,9 +278,10 @@
     const backdrop = document.getElementById("backdrop");
     const apiKeyInput = document.getElementById("apiKeyInput");
     const saveKeyBtn = document.getElementById("saveKeyBtn");
+    const floatBtn = document.getElementById("floatBtn");
 
     function setMood(m) {
-      const mood = MOODS.includes(m) ? m : "shy";
+      const mood = MOODS.includes(m) ? m : "happy";
       moodLabel.textContent = mood;
       avatar.src = `./${mood}.png`;
     }
@@ -222,14 +293,6 @@
       statusEl.textContent = `Image failed: ${avatar.getAttribute("src")}`;
     });
 
-    MOODS.forEach((m) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = m;
-      b.onclick = () => setMood(m);
-      moodBar.appendChild(b);
-    });
-
     function addMsg(role, text) {
       const el = document.createElement("div");
       el.className = `msg ${role}`;
@@ -239,9 +302,61 @@
       return el;
     }
 
+    function callBridge(fnName, arg) {
+      try {
+        if (window.KomiOverlay && typeof window.KomiOverlay[fnName] === "function") {
+          return window.KomiOverlay[fnName](arg);
+        }
+        if (window.Android && typeof window.Android[fnName] === "function") {
+          return window.Android[fnName](arg);
+        }
+      } catch {}
+      return null;
+    }
+
+    document.getElementById("lightOnBtn").onclick = () => {
+      const r = callBridge("setTorch", true);
+      speech.textContent = r ?? "*holds up notebook* Torch ON.";
+    };
+    document.getElementById("lightOffBtn").onclick = () => {
+      const r = callBridge("setTorch", false);
+      speech.textContent = r ?? "*holds up notebook* Torch OFF.";
+    };
+    document.getElementById("brightHighBtn").onclick = () => {
+      const r = callBridge("setBrightness", 1.0);
+      speech.textContent = r ?? "*holds up notebook* Brightness high.";
+    };
+    document.getElementById("brightLowBtn").onclick = () => {
+      const r = callBridge("setBrightness", 0.2);
+      speech.textContent = r ?? "*holds up notebook* Brightness low.";
+    };
+    document.getElementById("batteryBtn").onclick = async () => {
+      let info = callBridge("getBattery");
+      if (!info && navigator.getBattery) {
+        try {
+          const b = await navigator.getBattery();
+          info = `Battery: ${Math.round(b.level * 100)}%${b.charging ? " (charging)" : ""}`;
+        } catch {}
+      }
+      speech.textContent = info || "*holds up notebook* Battery unavailable in WebView.";
+    };
+
+    function renderFloat() {
+      floatBtn.textContent = localStorage.getItem(FLOAT_STORE) === "ON" ? "ON" : "OFF";
+    }
+    renderFloat();
+
+    floatBtn.onclick = () => {
+      const next = localStorage.getItem(FLOAT_STORE) === "ON" ? "OFF" : "ON";
+      localStorage.setItem(FLOAT_STORE, next);
+      renderFloat();
+      callBridge("setFloat", next === "ON");
+    };
+
     document.getElementById("openSettings").onclick = () => {
       apiKeyInput.value = localStorage.getItem(KEY_STORE) || "";
       saveKeyBtn.textContent = apiKeyInput.value ? "Saved" : "Save";
+      renderFloat();
       backdrop.classList.add("open");
     };
     document.getElementById("closeSettings").onclick = () => backdrop.classList.remove("open");
@@ -295,7 +410,7 @@
             },
             body: JSON.stringify({
               system_instruction: {
-                parts: [{ text: "You are Shouko Komi from Komi Can't Communicate. Reply briefly, warmly, and optionally start with [mood:shy|happy|sad|excited|thinking|nervous|idle]." }]
+                parts: [{ text: "You are Shouko Komi from Komi Can't Communicate. Reply briefly, warmly, and optionally start with [mood:happy|shy|sad|excited|thinking|nervous|idle]." }]
               },
               contents
             }),
@@ -373,7 +488,7 @@
         return;
       }
 
-      let nextMood = "shy";
+      let nextMood = "happy";
       const match = reply.match(/^\[mood:([a-z]+)\]\s*/i);
       if (match) {
         nextMood = match[1].toLowerCase();
@@ -388,38 +503,11 @@
       localStorage.setItem(HIST_STORE, JSON.stringify(hist.slice(-12)));
     });
 
-    const VIEW_STORE = "komi_3d_on";
-    const avatar3d = document.getElementById("komi-3d");
-    const view3dBtn = document.getElementById("view3dBtn");
-
-    function applyViewMode(force2dReason = "") {
-      const want3d = localStorage.getItem(VIEW_STORE) === "ON" && !force2dReason;
-      if (avatar3d) avatar3d.style.display = want3d ? "block" : "none";
-      avatar.style.display = want3d ? "none" : "block";
-      if (view3dBtn) view3dBtn.textContent = want3d ? "ON" : "OFF";
-      if (force2dReason) statusEl.textContent = force2dReason;
-    }
-
-    if (avatar3d) {
-      avatar3d.addEventListener("load", () => {
-        if (statusEl.textContent.startsWith("3D failed:")) statusEl.textContent = "";
-      });
-      avatar3d.addEventListener("error", () => {
-        localStorage.setItem(VIEW_STORE, "OFF");
-        applyViewMode("3D failed: ./komi.glb (fell back to 2D)");
-      });
-    }
-
-    if (view3dBtn) {
-      view3dBtn.onclick = () => {
-        const next = localStorage.getItem(VIEW_STORE) === "ON" ? "OFF" : "ON";
-        localStorage.setItem(VIEW_STORE, next);
-        applyViewMode("");
-      };
-    }
-
-    setMood("shy");
-    applyViewMode("");
+    try {
+      const savedHist = JSON.parse(localStorage.getItem(HIST_STORE) || "[]").slice(-8);
+      for (const t of savedHist) addMsg(t.role === "model" ? "bot" : "user", t.text);
+    } catch {}
+    setMood("happy");
   </script>
 </body>
 </html>
