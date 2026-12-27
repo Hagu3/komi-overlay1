@@ -527,5 +527,22 @@
     } catch {}
     setMood("happy");
   </script>
+
+<script id="komi-float-sync">
+(function () {
+  function syncFloatClass() {
+    document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
+  }
+  const origRender = window.renderFloat;
+  window.renderFloat = function () {
+    if (typeof origRender === "function") origRender();
+    syncFloatClass();
+  };
+  window.addEventListener("storage", syncFloatClass);
+  document.addEventListener("DOMContentLoaded", syncFloatClass);
+  syncFloatClass();
+})();
+</script>
+
 </body>
 </html>

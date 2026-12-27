@@ -25,14 +25,17 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+
         val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
-        val topSafe = dp(96)
-        val bottomSafe = dp(120)
+
+        val statusBarPx = statusBarHeightPx()
+        val topSafe = statusBarPx + dp(24)
+        val bottomSafe = dp(110)
         val metrics = resources.displayMetrics
 
         val lp = WindowManager.LayoutParams(
@@ -44,7 +47,7 @@ class OverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = dp(12)
-            y = dp(130)
+            y = topSafe + dp(60)
         }
 
         val row = LinearLayout(this).apply {
@@ -61,6 +64,7 @@ class OverlayService : Service() {
             }
         }
 
+        // Click-through thought box right next to Komi
         val thought = TextView(this).apply {
             text = "*holds up notebook*"
             textSize = 11.5f
@@ -115,6 +119,11 @@ class OverlayService : Service() {
         rootView = null
         windowManager = null
         super.onDestroy()
+    }
+
+    private fun statusBarHeightPx(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else dp(32)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
