@@ -202,12 +202,7 @@
     function setMood(m) {
       const mood = MOODS.includes(m) ? m : "shy";
       moodLabel.textContent = mood;
-      const SPRITE_MAP = {
-        happy: "sad.png",
-        pout: "idle.png",
-        sad: "pout.png"
-      };
-      avatar.src = `./${SPRITE_MAP[mood] || mood + ".png"}`;
+      avatar.src = `./${mood}.png`;
     }
 
     avatar.addEventListener("load", () => {
