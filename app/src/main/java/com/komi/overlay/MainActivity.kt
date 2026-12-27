@@ -1,58 +1,109 @@
 package com.komi.overlay
 
 import android.annotation.SuppressLint
-import android.graphics.Color
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.view.ViewGroup
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
+import android.provider.Settings
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : AppCompatActivity() {
+    private var webView: WebView? = null
+    private var pendingFloat = false
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val wv = WebView(this)
+        webView = wv
+        setContentView(wv)
 
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#0f1117"))
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
+        wv.settings.javaScriptEnabled = true
+        wv.settings.domStorageEnabled = true
+        wv.addJavascriptInterface(KomiBridge(), "KomiOverlay")
+
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
+        wv.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
         }
+        wv.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
 
-        val webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#0f1117"))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.allowFileAccess = true
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-            loadUrl("file:///android_asset/index.html")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_OVERLAY) {
+            val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
+            if (granted && pendingFloat) startOverlay() else syncJs(false)
+            pendingFloat = false
         }
+    }
 
-        root.addView(
-            webView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+    private fun setFloatEnabled(enabled: Boolean) {
+        runOnUiThread {
+            if (!enabled) {
+                runCatching { stopService(Intent(this, OverlayService::class.java)) }
+                syncJs(false)
+                return@runOnUiThread
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                pendingFloat = true
+                syncJs(false)
+                runCatching {
+                    startActivityForResult(
+                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+                        REQ_OVERLAY
+                    )
+                }.onFailure {
+                    pendingFloat = false
+                    Toast.makeText(this, "Allow Display over other apps in Settings", Toast.LENGTH_LONG).show()
+                }
+                return@runOnUiThread
+            }
+            startOverlay()
+        }
+    }
+
+    private fun startOverlay() {
+        runCatching {
+            startService(Intent(this, OverlayService::class.java))
+            syncJs(true)
+        }.onFailure {
+            syncJs(false)
+            Toast.makeText(this, "Float failed: ${it.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun syncJs(enabled: Boolean) {
+        val state = if (enabled) "ON" else "OFF"
+        webView?.evaluateJavascript(
+            "localStorage.setItem('komi_float_on','$state');if(typeof renderFloat==='function')renderFloat();",
+            null
         )
+    }
 
-        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+    inner class KomiBridge {
+        @JavascriptInterface
+        fun setFloat(enabled: Boolean): String {
+            setFloatEnabled(enabled)
+            return if (enabled) "ON" else "OFF"
         }
+    }
 
-        setContentView(root)
+    companion object {
+        private const val REQ_OVERLAY = 4091
     }
 }
