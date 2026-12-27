@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setFloatingEnabled(enabled: Boolean) {
         runOnUiThread {
+            Log.d("KomiOverlay", "setFloatingEnabled($enabled)")
             if (!enabled) {
                 try {
                     stopService(Intent(this, OverlayService::class.java))
@@ -72,6 +74,7 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 pendingFloatEnable = true
                 syncFloatStateToJs(false)
+                Toast.makeText(this, "Opening overlay permission...", Toast.LENGTH_SHORT).show()
                 try {
                     val intent = Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -80,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                     startActivityForResult(intent, REQ_OVERLAY_PERMISSION)
                 } catch (e: Exception) {
                     pendingFloatEnable = false
-                    Toast.makeText(this, "Overlay settings error: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Overlay settings error: ${e.message}", Toast.LENGTH_LONG).show()
                 }
                 return@runOnUiThread
             }
@@ -91,11 +94,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun startOverlayService() {
         try {
-            startService(Intent(this, OverlayService::class.java))
+            val cn = startService(Intent(this, OverlayService::class.java))
+            if (cn == null) {
+                syncFloatStateToJs(false)
+                Toast.makeText(this, "OverlayService not declared in manifest", Toast.LENGTH_LONG).show()
+                return
+            }
             syncFloatStateToJs(true)
+            Toast.makeText(this, "Floating Komi ON", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             syncFloatStateToJs(false)
-            Toast.makeText(this, "Float failed: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Float failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -112,8 +121,9 @@ class MainActivity : AppCompatActivity() {
 
     inner class KomiBridge {
         @JavascriptInterface
-        fun setFloat(enabled: Boolean) {
+        fun setFloat(enabled: Boolean): String {
             setFloatingEnabled(enabled)
+            return if (enabled) "ON" else "OFF"
         }
     }
 

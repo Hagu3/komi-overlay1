@@ -358,7 +358,10 @@
       const next = localStorage.getItem(FLOAT_STORE) === "ON" ? "OFF" : "ON";
       localStorage.setItem(FLOAT_STORE, next);
       renderFloat();
-      callBridge("setFloat", next === "ON");
+      const res = callBridge("setFloat", next === "ON");
+      if (res === null) {
+        statusEl.textContent = "Bridge missing: KomiOverlay.setFloat not found";
+      }
     };
 
     document.getElementById("openSettings").onclick = () => {
