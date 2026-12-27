@@ -248,7 +248,12 @@
       fbIndex = 0;
       moodLabel.textContent = safe;
       localStorage.setItem(MOOD_STORE, safe);
-      avatar.src = `./${safe}.png`;
+      const SPRITE_MAP = {
+        happy: "sad.png",
+        excited: "sad.png",
+        sad: "happy.png"
+      };
+      avatar.src = `./${SPRITE_MAP[safe] || safe + ".png"}`;
     }
 
     avatar.addEventListener("load", () => {
@@ -333,12 +338,70 @@
       });
     }
 
-    chatForm.addEventListener("submit", (e) => {
+    const HIST_STORE = "komi_overlay_hist";
+    const NOTE_STORE = "komi_learned_notes";
+    const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-helium", "gemini-2.5-flash-preview"];
+
+    function loadHist() {
+      try { return JSON.parse(localStorage.getItem(HIST_STORE) || "[]").slice(-8); }
+      catch { return []; }
+    }
+
+    function saveHist(turns) {
+      localStorage.setItem(HIST_STORE, JSON.stringify(turns.slice(-12)));
+    }
+
+    function loadNotes() {
+      try { return JSON.parse(localStorage.getItem(NOTE_STORE) || "[]").slice(-12); }
+      catch { return []; }
+    }
+
+    function maybeLearnNote(text) {
+      const m = text.match(/^(?:remember|note that|my name is)\s+(.+)$/i);
+      if (!m) return;
+      const notes = loadNotes();
+      notes.push(m[1].trim());
+      localStorage.setItem(NOTE_STORE, JSON.stringify(notes.slice(-20)));
+    }
+
+    async function postGemini(model, apiKey, contents, systemText, useSearch) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      try {
+        const body = {
+          system_instruction: { parts: [{ text: systemText }] },
+          contents
+        };
+        if (useSearch) body.tools = [{ google_search: {} }];
+
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
+            body: JSON.stringify(body),
+            signal: ctrl.signal
+          }
+        );
+        const raw = await res.text();
+        let data = {};
+        try { data = JSON.parse(raw); } catch {}
+        return { ok: res.ok, status: res.status, data, raw };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    chatForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const text = chatInput.value.trim();
       if (!text) return;
       chatInput.value = "";
       appendMsg("user", text);
+      maybeLearnNote(text);
 
       const apiKey = (localStorage.getItem(KEY_STORE) || "").trim();
       if (!apiKey) {
@@ -347,10 +410,69 @@
         appendMsg("bot", note);
         return;
       }
+
+      const hist = loadHist();
+      const notes = loadNotes();
+      const contents = [
+        ...hist.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+        { role: "user", parts: [{ text }] }
+      ];
+      const systemText =
+        "You are Shouko Komi from Komi Can't Communicate. Keep replies concise, warm, and in character. " +
+        "Optionally start with [mood:shy|happy|sad|excited|thinking|nervous|idle] on the first line. " +
+        (notes.length ? "Learned notes: " + notes.join("; ") : "");
+
       setMood("thinking");
       speechBubble.textContent = "...";
-      appendMsg("bot", "Key saved. Ready for step 3 (Gemini chat wiring).");
-      setMood("shy");
+      const botBubble = appendMsg("bot", "...");
+
+      let reply = "";
+      let lastErr = "";
+
+      for (const model of GEMINI_MODELS) {
+        for (const useSearch of [true, false]) {
+          try {
+            const out = await postGemini(model, apiKey, contents, systemText, useSearch);
+            if (!out.ok) {
+              lastErr = `API ${out.status} (${model}): ${(out.data?.error?.message || out.raw || "").slice(0, 120)}`;
+              if (useSearch && (out.status === 400 || out.status === 404)) continue;
+              if (out.status === 404) break;
+              continue;
+            }
+            const parts = out.data?.candidates?.[0]?.content?.parts || [];
+            reply = parts.map((p) => p.text || "").join("").trim();
+            if (reply) {
+              lastErr = "";
+              break;
+            }
+          } catch (err) {
+            lastErr = err?.name === "AbortError" ? "Request timed out" : (err?.message || String(err));
+          }
+        }
+        if (reply) break;
+      }
+
+      if (!reply) {
+        const fallback = `*holds up notebook* Couldn't reach Gemini (${lastErr || "no text"}).`;
+        botBubble.textContent = fallback;
+        speechBubble.textContent = fallback;
+        setDiag(lastErr);
+        setMood("sad");
+        return;
+      }
+
+      let nextMood = "shy";
+      const tag = reply.match(/^\[mood:([a-z]+)\]\s*/i);
+      if (tag) {
+        nextMood = tag[1].toLowerCase();
+        reply = reply.slice(tag[0].length).trim();
+      }
+
+      botBubble.textContent = reply;
+      speechBubble.textContent = reply.slice(0, 180);
+      setDiag("");
+      setMood(nextMood);
+      saveHist([...hist, { role: "user", text }, { role: "model", text: reply }]);
     });
 
     setMood(localStorage.getItem(MOOD_STORE) || "shy");
