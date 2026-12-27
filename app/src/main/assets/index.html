@@ -61,6 +61,14 @@
       padding: 14px;
       min-height: 200px;
     }
+        model-viewer#komi-3d {
+      width: 132px;
+      height: 196px;
+      flex-shrink: 0;
+      display: none;
+      background: #0b0e14;
+      border-radius: 12px;
+    }
     #komi-avatar {
       width: 130px;
       height: 190px;
@@ -138,6 +146,7 @@
     }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   </style>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
   <header>
@@ -151,6 +160,7 @@
   <main>
     <section class="stage">
       <img id="komi-avatar" src="./shy.png" alt="Komi" />
+      <model-viewer id="komi-3d" src="./komi.glb" camera-controls auto-rotate shadow-intensity="0.8" alt="Komi 3D"></model-viewer>
       <div id="speech" class="bubble">*holds up notebook* Ready when you are.</div>
     </section>
 
@@ -378,7 +388,38 @@
       localStorage.setItem(HIST_STORE, JSON.stringify(hist.slice(-12)));
     });
 
+    const VIEW_STORE = "komi_3d_on";
+    const avatar3d = document.getElementById("komi-3d");
+    const view3dBtn = document.getElementById("view3dBtn");
+
+    function applyViewMode(force2dReason = "") {
+      const want3d = localStorage.getItem(VIEW_STORE) === "ON" && !force2dReason;
+      if (avatar3d) avatar3d.style.display = want3d ? "block" : "none";
+      avatar.style.display = want3d ? "none" : "block";
+      if (view3dBtn) view3dBtn.textContent = want3d ? "ON" : "OFF";
+      if (force2dReason) statusEl.textContent = force2dReason;
+    }
+
+    if (avatar3d) {
+      avatar3d.addEventListener("load", () => {
+        if (statusEl.textContent.startsWith("3D failed:")) statusEl.textContent = "";
+      });
+      avatar3d.addEventListener("error", () => {
+        localStorage.setItem(VIEW_STORE, "OFF");
+        applyViewMode("3D failed: ./komi.glb (fell back to 2D)");
+      });
+    }
+
+    if (view3dBtn) {
+      view3dBtn.onclick = () => {
+        const next = localStorage.getItem(VIEW_STORE) === "ON" ? "OFF" : "ON";
+        localStorage.setItem(VIEW_STORE, next);
+        applyViewMode("");
+      };
+    }
+
     setMood("shy");
+    applyViewMode("");
   </script>
 </body>
 </html>
