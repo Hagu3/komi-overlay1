@@ -34,7 +34,7 @@ class OverlayService : Service() {
         }
 
         val statusBarPx = statusBarHeightPx()
-        val topSafe = statusBarPx + dp(24)
+        val topSafe = statusBarPx + dp(20)
         val bottomSafe = dp(110)
         val metrics = resources.displayMetrics
 
@@ -42,17 +42,18 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             flag,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = dp(12)
-            y = topSafe + dp(60)
+            y = topSafe + dp(52)
         }
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.TOP
             setPadding(dp(2), dp(2), dp(2), dp(2))
         }
 
@@ -64,7 +65,7 @@ class OverlayService : Service() {
             }
         }
 
-        // Click-through thought box right next to Komi
+        // Click-through thought box aligned near Komi's head with minimal gap
         val thought = TextView(this).apply {
             text = "*holds up notebook*"
             textSize = 11.5f
@@ -87,7 +88,10 @@ class OverlayService : Service() {
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(4) }
+            ).apply {
+                leftMargin = dp(2)
+                topMargin = dp(6)
+            }
         )
 
         var dx = 0f

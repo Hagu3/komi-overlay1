@@ -215,18 +215,45 @@
 
 <style id="komi-safe-spacing">
   html, body {
-    padding-top: 4px !important;
-    padding-bottom: 56px !important;
+    height: 100dvh;
+    margin: 0;
+    padding: 4px 0 8px 0 !important;
     box-sizing: border-box;
-    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
   .header, header, .topbar, .title-bar {
+    flex: 0 0 auto;
     margin-top: 0 !important;
     padding-top: 4px !important;
   }
-  .input-bar, .composer, .chat-input, [class*="input-row"], [class*="composer"], [style*="position: fixed"][style*="bottom"] {
-    bottom: 28px !important;
-    margin-bottom: 12px !important;
+  .stage, [class*="stage"], [class*="avatar-row"] {
+    flex: 0 0 auto;
+    min-height: 120px;
+    align-items: flex-start !important;
+    gap: 2px !important;
+    column-gap: 2px !important;
+  }
+  .thought-bubble, [class*="thought"] {
+    margin-left: 0 !important;
+    margin-top: 6px !important;
+    align-self: flex-start !important;
+  }
+  .messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"] {
+    flex: 1 1 auto;
+    min-height: 110px;
+    overflow-y: auto !important;
+  }
+  .actions, .quick-actions, [class*="quick-action"] {
+    flex: 0 0 auto;
+  }
+  .input-bar, .composer, .chat-input, [class*="input-row"], [class*="composer"] {
+    position: relative !important;
+    bottom: auto !important;
+    flex: 0 0 auto;
+    margin-top: 6px !important;
+    margin-bottom: 4px !important;
   }
   body.komi-floating .thought-bubble { display: none; }
 </style>
