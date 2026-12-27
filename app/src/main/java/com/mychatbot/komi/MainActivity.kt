@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
 
@@ -50,6 +51,7 @@ class MainActivity : AppCompatActivity() {
             if (granted && pendingFloatEnable) {
                 startOverlayService()
             } else {
+                Toast.makeText(this, "Allow 'Display over other apps' for Float", Toast.LENGTH_SHORT).show()
                 syncFloatStateToJs(false)
             }
             pendingFloatEnable = false
@@ -59,18 +61,27 @@ class MainActivity : AppCompatActivity() {
     private fun setFloatingEnabled(enabled: Boolean) {
         runOnUiThread {
             if (!enabled) {
-                stopService(Intent(this, OverlayService::class.java))
+                try {
+                    stopService(Intent(this, OverlayService::class.java))
+                } catch (_: Exception) {
+                }
                 syncFloatStateToJs(false)
                 return@runOnUiThread
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 pendingFloatEnable = true
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                startActivityForResult(intent, REQ_OVERLAY_PERMISSION)
+                syncFloatStateToJs(false)
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivityForResult(intent, REQ_OVERLAY_PERMISSION)
+                } catch (e: Exception) {
+                    pendingFloatEnable = false
+                    Toast.makeText(this, "Overlay settings error: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
                 return@runOnUiThread
             }
 
@@ -79,8 +90,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startOverlayService() {
-        startService(Intent(this, OverlayService::class.java))
-        syncFloatStateToJs(true)
+        try {
+            startService(Intent(this, OverlayService::class.java))
+            syncFloatStateToJs(true)
+        } catch (e: Exception) {
+            syncFloatStateToJs(false)
+            Toast.makeText(this, "Float failed: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun syncFloatStateToJs(enabled: Boolean) {
