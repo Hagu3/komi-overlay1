@@ -1,179 +1,182 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Komi Overlay</title>
   <style>
-    :root {
-      --bg: #0b0d12;
-      --card: #151922;
-      --card-2: #1c2230;
-      --border: #2a3242;
-      --text: #e5e7eb;
-      --muted: #9ca3af;
-      --green: #166534;
-      --blue: #2563eb;
-    }
-    * { box-sizing: border-box; }
-    body {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
       margin: 0;
-      background: var(--bg);
-      color: var(--text);
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0b0f17;
+      color: #e5e7eb;
       font-family: system-ui, -apple-system, sans-serif;
-      height: 100dvh;
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .app-title {
-      flex-shrink: 0;
-      font-size: 22px;
-      font-weight: 600;
-      padding: 14px 16px 6px;
     }
     .wrap {
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding: 8px 14px 14px;
-      max-width: 760px;
+      height: 100%;
       width: 100%;
-      margin: 0 auto;
+      padding: 8px 12px 0 12px;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .app-title {
+      flex: 0 0 auto;
+      font-size: 18px;
+      font-weight: 700;
+      color: #f3f4f6;
+      padding: 2px 2px 0 2px;
     }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 14px 16px;
+      background: #111827;
+      border: 1px solid #243044;
+      border-radius: 16px;
     }
     .top-bar {
-      flex-shrink: 0;
+      flex: 0 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      padding: 10px 14px;
     }
-    .char-name { font-size: 18px; font-weight: 600; }
-    .mood-tag { color: #34d399; font-size: 15px; margin-left: 8px; }
-    button {
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 9px 18px;
-      font-size: 14px;
-      font-weight: 500;
+    .char-info { display: flex; align-items: baseline; gap: 8px; }
+    .char-name { font-size: 16px; font-weight: 700; color: #f9fafb; }
+    .mood-tag { font-size: 13px; color: #34d399; }
+    .top-bar button {
+      background: #1f2937;
+      color: #f3f4f6;
+      border: 1px solid #374151;
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-size: 13px;
     }
+    /* Komi stage: big at rest, shrinks & hugs Shouko Komi bar when chatting */
     .stage-row {
-      flex-shrink: 0;
+      flex: 0 0 auto;
       display: flex;
-      flex-direction: row;
-      align-items: center;
-      gap: 16px;
-      padding: 4px 2px;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 6px 2px 2px 2px;
+      transition: padding 0.4s ease;
     }
     #komi-avatar {
-      width: 118px;
-      height: 220px;
+      height: 190px;
+      width: auto;
       object-fit: contain;
-      flex-shrink: 0;
+      flex: 0 0 auto;
+      transition: height 0.4s ease;
     }
     .thought-bubble {
-      pointer-events: none;
-      flex: 1;
-      min-width: 0;
-      background: #10182b;
+      margin-top: 6px;
+      background: #111b33;
       border: 1px solid #233863;
-      border-radius: 22px;
-      padding: 16px 18px;
-      font-size: 15px;
-      line-height: 1.45;
-      white-space: pre-wrap;
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: #e5e7eb;
+      max-width: 72%;
     }
+    body.komi-chatting .stage-row {
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+    body.komi-chatting #komi-avatar {
+      height: 112px;
+    }
+    body.komi-floating .thought-bubble {
+      display: none;
+    }
+    /* Chat log absorbs all resize so Komi stays pinned at top */
     .chat-card {
-      flex: 1;
+      flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
     }
     .msg {
+      padding: 9px 12px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.38;
       max-width: 86%;
-      padding: 14px 16px;
-      border-radius: 20px;
-      font-size: 15px;
-      line-height: 1.45;
-      white-space: pre-wrap;
-    }
-    .msg.bot {
-      align-self: flex-start;
-      background: var(--card-2);
-      border: 1px solid var(--border);
+      word-wrap: break-word;
     }
     .msg.user {
       align-self: flex-end;
-      background: var(--green);
-      color: #f0fdf4;
+      background: #14532d;
+      color: #ecfdf5;
     }
+    .msg.komi {
+      align-self: flex-start;
+      background: #162038;
+      border: 1px solid #233863;
+      color: #e5e7eb;
+    }
+    /* Quick actions + composer sit flush on bottom/nav bar */
     .actions-row {
-      flex-shrink: 0;
+      flex: 0 0 auto;
       display: flex;
-      flex-wrap: nowrap;
       gap: 8px;
       overflow-x: auto;
-      padding-bottom: 2px;
+      padding: 2px 0;
+      scrollbar-width: none;
     }
+    .actions-row::-webkit-scrollbar { display: none; }
     .actions-row button {
       flex: 0 0 auto;
-      padding: 10px 14px;
-      font-size: 13px;
-      background: var(--card);
+      background: #111827;
+      color: #e5e7eb;
+      border: 1px solid #243044;
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 12.5px;
+      white-space: nowrap;
     }
     .composer {
-      flex-shrink: 0;
+      flex: 0 0 auto;
       display: flex;
       align-items: center;
-      gap: 10px;
-      background: var(--card);
-      border: 1px solid var(--border);
+      gap: 8px;
+      background: #111827;
+      border: 1px solid #243044;
       border-radius: 999px;
-      padding: 8px 10px 8px 18px;
+      padding: 6px 6px 6px 14px;
+      margin: 0 0 2px 0;
     }
     .composer input {
-      flex: 1;
-      min-width: 0;
+      flex: 1 1 auto;
       background: transparent;
       border: none;
       outline: none;
-      color: var(--text);
-      font-size: 16px;
+      color: #f9fafb;
+      font-size: 14.5px;
+      min-width: 0;
     }
     .send-btn {
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      background: var(--blue);
-      border-color: var(--blue);
+      flex: 0 0 auto;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: #2563eb;
       color: #fff;
-      font-size: 18px;
-      display: grid;
-      place-items: center;
+      font-size: 17px;
+      font-weight: 700;
     }
-    #status {
-      min-height: 16px;
-      font: 12px/1.3 monospace;
-      color: #fca5a5;
-      padding: 0 6px;
-    }
+    /* Settings drawer */
     .backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
+      background: rgba(0, 0, 0, 0.6);
       display: none;
       align-items: flex-end;
       z-index: 50;
@@ -181,80 +184,41 @@
     .backdrop.open { display: flex; }
     .drawer {
       width: 100%;
-      max-width: 760px;
-      margin: 0 auto;
-      background: var(--card);
-      border-top: 1px solid var(--border);
-      border-radius: 24px 24px 0 0;
-      padding: 18px;
+      background: #111827;
+      border-top: 1px solid #243044;
+      border-radius: 18px 18px 0 0;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
     .drawer input {
-      flex: 1;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 14px;
+      flex: 1 1 auto;
+      background: #0b0f17;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      color: #f9fafb;
+      padding: 9px 12px;
+      font-size: 13.5px;
     }
-    .toggle-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
+    .drawer button {
+      background: #1f2937;
+      color: #f3f4f6;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
     }
-    .primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .drawer button.primary { background: #2563eb; border-color: #2563eb; }
   </style>
-
-<style id="komi-safe-spacing">
-  html, body {
-    margin: 0 !important;
-    padding: 8px 0 10px 0 !important;
-    box-sizing: border-box;
-    overflow: hidden !important;
-    height: 100%;
-  }
-  .header, header, .topbar, .title-bar {
-    margin-top: 0 !important;
-    padding-top: 6px !important;
-  }
-  .stage, [class*="stage"], [class*="avatar-row"] {
-    align-items: flex-start !important;
-    gap: 2px !important;
-    column-gap: 2px !important;
-  }
-  .thought-bubble, [class*="thought"] {
-    margin-left: 0 !important;
-    margin-top: 6px !important;
-    align-self: flex-start !important;
-  }
-  .messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"] {
-    overflow-y: auto !important;
-  }
-  .input-bar, .composer, .chat-input, [class*="input-row"], [class*="composer"] {
-    position: relative !important;
-    bottom: auto !important;
-    transform: translateY(calc(-1 * var(--komi-ime-lift, 0px)));
-    transition: transform 0.14s ease-out;
-    z-index: 20;
-  }
-  body.komi-floating .thought-bubble { display: none; }
-</style>
-
 </head>
 <body>
-  <div class="app-title">Komi Overlay</div>
-
   <div class="wrap">
+    <div class="app-title">Komi Overlay</div>
+
     <div class="card top-bar">
-      <div>
+      <div class="char-info">
         <span class="char-name">Shouko Komi</span>
         <span id="moodLabel" class="mood-tag">happy</span>
       </div>
@@ -280,8 +244,6 @@
       <input id="chatInput" type="text" placeholder="Ask Komi" autocomplete="off" />
       <button class="send-btn" type="submit" aria-label="Send">&#8593;</button>
     </form>
-
-    <div id="status"></div>
   </div>
 
   <div id="backdrop" class="backdrop">
@@ -294,355 +256,121 @@
         <input id="apiKeyInput" type="password" placeholder="Gemini API key" autocomplete="off" />
         <button id="saveKeyBtn" class="primary" type="button">Save</button>
       </div>
-      <div class="toggle-row">
-        <span>Float</span>
+      <div class="row">
+        <span>Floating Overlay</span>
         <button id="floatBtn" type="button">OFF</button>
       </div>
-      <button id="clearChatBtn" type="button">Clear Chat</button>
+      <div class="row">
+        <span>Chat History</span>
+        <button id="clearChatBtn" type="button">Clear Chat</button>
+      </div>
     </div>
   </div>
 
   <script>
-    const KEY_STORE = "komi_friend_gemini_key";
-    const HIST_STORE = "komi_overlay_hist";
-    const MODEL_STORE = "komi_gemini_model_cache";
-    const FLOAT_STORE = "komi_float_on";
-    const MOODS = [
-      "happy", "shy", "idle", "excited", "sad", "angry",
-      "nervous", "pout", "sleepy", "surprised", "thinking"
-    ];
-
-    const avatar = document.getElementById("komi-avatar");
-    const moodLabel = document.getElementById("moodLabel");
-    const speech = document.getElementById("speech");
     const chatLog = document.getElementById("chatLog");
     const chatForm = document.getElementById("chatForm");
     const chatInput = document.getElementById("chatInput");
-    const statusEl = document.getElementById("status");
+    const speech = document.getElementById("speech");
+    const moodLabel = document.getElementById("moodLabel");
+    const avatar = document.getElementById("komi-avatar");
     const backdrop = document.getElementById("backdrop");
     const apiKeyInput = document.getElementById("apiKeyInput");
-    const saveKeyBtn = document.getElementById("saveKeyBtn");
     const floatBtn = document.getElementById("floatBtn");
 
-    function setMood(m) {
-      const mood = MOODS.includes(m) ? m : "happy";
-      moodLabel.textContent = mood;
-      avatar.src = `./${mood}.png`;
+    function syncChatState() {
+      document.body.classList.toggle("komi-chatting", chatLog.children.length > 0);
     }
 
-    avatar.addEventListener("load", () => {
-      if (statusEl.textContent.startsWith("Image failed:")) statusEl.textContent = "";
-    });
-    avatar.addEventListener("error", () => {
-      statusEl.textContent = `Image failed: ${avatar.getAttribute("src")}`;
-    });
-
-    function addMsg(role, text) {
-      const el = document.createElement("div");
-      el.className = `msg ${role}`;
-      el.textContent = text;
-      chatLog.appendChild(el);
+    function addMsg(text, who) {
+      const div = document.createElement("div");
+      div.className = "msg " + who;
+      div.textContent = text;
+      chatLog.appendChild(div);
       chatLog.scrollTop = chatLog.scrollHeight;
-      return el;
+      syncChatState();
     }
-
-    function callBridge(fnName, arg) {
-      try {
-        if (window.KomiOverlay && typeof window.KomiOverlay[fnName] === "function") {
-          return window.KomiOverlay[fnName](arg);
-        }
-        if (window.Android && typeof window.Android[fnName] === "function") {
-          return window.Android[fnName](arg);
-        }
-      } catch {}
-      return null;
-    }
-
-    document.getElementById("lightOnBtn").onclick = () => {
-      const r = callBridge("setTorch", true);
-      speech.textContent = r ?? "*holds up notebook* Torch ON.";
-    };
-    document.getElementById("lightOffBtn").onclick = () => {
-      const r = callBridge("setTorch", false);
-      speech.textContent = r ?? "*holds up notebook* Torch OFF.";
-    };
-    document.getElementById("brightHighBtn").onclick = () => {
-      const r = callBridge("setBrightness", 1.0);
-      speech.textContent = r ?? "*holds up notebook* Brightness high.";
-    };
-    document.getElementById("brightLowBtn").onclick = () => {
-      const r = callBridge("setBrightness", 0.2);
-      speech.textContent = r ?? "*holds up notebook* Brightness low.";
-    };
-    document.getElementById("batteryBtn").onclick = async () => {
-      let info = callBridge("getBattery");
-      if (!info && navigator.getBattery) {
-        try {
-          const b = await navigator.getBattery();
-          info = `Battery: ${Math.round(b.level * 100)}%${b.charging ? " (charging)" : ""}`;
-        } catch {}
-      }
-      speech.textContent = info || "*holds up notebook* Battery unavailable in WebView.";
-    };
 
     function renderFloat() {
-      floatBtn.textContent = localStorage.getItem(FLOAT_STORE) === "ON" ? "ON" : "OFF";
-    }
-    renderFloat();
-
-    floatBtn.onclick = () => {
-      const next = localStorage.getItem(FLOAT_STORE) === "ON" ? "OFF" : "ON";
-      localStorage.setItem(FLOAT_STORE, next);
-      renderFloat();
-      const res = callBridge("setFloat", next === "ON");
-      if (res === null) {
-        statusEl.textContent = "Bridge missing: KomiOverlay.setFloat not found";
-      }
-    };
-
-    document.getElementById("openSettings").onclick = () => {
-      apiKeyInput.value = localStorage.getItem(KEY_STORE) || "";
-      saveKeyBtn.textContent = apiKeyInput.value ? "Saved" : "Save";
-      renderFloat();
-      backdrop.classList.add("open");
-    };
-    document.getElementById("closeSettings").onclick = () => backdrop.classList.remove("open");
-    saveKeyBtn.onclick = () => {
-      const k = apiKeyInput.value.trim();
-      localStorage.setItem(KEY_STORE, k);
-      localStorage.removeItem(MODEL_STORE);
-      saveKeyBtn.textContent = k ? "Saved" : "Save";
-      statusEl.textContent = k ? "API key saved." : "";
-    };
-    document.getElementById("clearChatBtn").onclick = () => {
-      localStorage.removeItem(HIST_STORE);
-      chatLog.innerHTML = "";
-      speech.textContent = "*holds up notebook* Fresh page.";
-      backdrop.classList.remove("open");
-    };
-
-    async function getModels(apiKey) {
-      const cached = (localStorage.getItem(MODEL_STORE) || "").trim();
-      const list = cached ? [cached] : [];
-      try {
-        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
-          headers: { "x-goog-api-key": apiKey }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const usable = (data.models || [])
-            .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
-            .map((m) => (m.name || "").replace(/^models\//, ""));
-          usable.sort((a, b) => (/flash/i.test(a) ? 0 : 1) - (/flash/i.test(b) ? 0 : 1));
-          for (const n of usable) if (!list.includes(n)) list.push(n);
-        }
-      } catch {}
-      for (const f of ["gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
-        if (!list.includes(f)) list.push(f);
-      }
-      return list;
+      const on = localStorage.getItem("komi_float_on") === "ON";
+      floatBtn.textContent = on ? "ON" : "OFF";
+      document.body.classList.toggle("komi-floating", on);
     }
 
-    async function callGemini(apiKey, model, ver, contents) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 20000);
+    async function sendToKomi(text) {
+      addMsg(text, "user");
+      const key = (localStorage.getItem("komi_gemini_key") || "").trim();
+      if (!key) {
+        const reply = "*holds up notebook* Paste a Gemini API key in Settings first.";
+        speech.textContent = reply;
+        addMsg(reply, "komi");
+        return;
+      }
+      speech.textContent = "*scribbling in notebook...*";
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/${ver}/models/${model}:generateContent`,
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key),
           {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              system_instruction: {
-                parts: [{ text: "You are Shouko Komi from Komi Can't Communicate. Reply briefly, warmly, and optionally start with [mood:happy|shy|sad|excited|thinking|nervous|idle]." }]
-              },
-              contents
-            }),
-            signal: ctrl.signal
+              systemInstruction: { parts: [{ text: "You are Shouko Komi from Komi Can't Communicate. Reply briefly, gently, and expressively using a notebook when shy." }] },
+              contents: [{ parts: [{ text }] }]
+            })
           }
         );
-        const raw = await res.text();
-        let data = {};
-        try { data = JSON.parse(raw); } catch {}
-        return { ok: res.ok, status: res.status, data, raw };
-      } finally {
-        clearTimeout(timer);
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "*nods quietly*";
+        speech.textContent = reply;
+        addMsg(reply, "komi");
+      } catch (e) {
+        const reply = "*looks worried* Could not reach Gemini right now.";
+        speech.textContent = reply;
+        addMsg(reply, "komi");
       }
     }
 
-    chatForm.addEventListener("submit", async (e) => {
+    chatForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const text = chatInput.value.trim();
       if (!text) return;
       chatInput.value = "";
-      addMsg("user", text);
-
-      const apiKey = (localStorage.getItem(KEY_STORE) || "").trim();
-      if (!apiKey) {
-        const msg = "*holds up notebook* Paste a Gemini API key in Settings first.";
-        speech.textContent = msg;
-        addMsg("bot", msg);
-        return;
-      }
-
-      let hist = [];
-      try { hist = JSON.parse(localStorage.getItem(HIST_STORE) || "[]").slice(-8); } catch {}
-      const contents = [
-        ...hist.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
-        { role: "user", parts: [{ text }] }
-      ];
-
-      setMood("thinking");
-      speech.textContent = "...";
-      const bubble = addMsg("bot", "...");
-
-      const models = await getModels(apiKey);
-      let reply = "";
-      let errText = "";
-
-      for (const model of models) {
-        for (const ver of ["v1beta", "v1"]) {
-          try {
-            const out = await callGemini(apiKey, model, ver, contents);
-            if (!out.ok) {
-              errText = `API ${out.status} (${model}): ${(out.data?.error?.message || out.raw || "").slice(0, 120)}`;
-              if (out.status === 404) continue;
-              break;
-            }
-            const parts = out.data?.candidates?.[0]?.content?.parts || [];
-            reply = parts.map((p) => p.text || "").join("").trim();
-            if (reply) {
-              localStorage.setItem(MODEL_STORE, model);
-              errText = "";
-              break;
-            }
-          } catch (err) {
-            errText = err?.name === "AbortError" ? "Timed out" : (err?.message || String(err));
-          }
-        }
-        if (reply) break;
-      }
-
-      if (!reply) {
-        const fail = `*holds up notebook* Couldn't reach Gemini (${errText || "no response"}).`;
-        bubble.textContent = fail;
-        speech.textContent = fail;
-        statusEl.textContent = errText;
-        setMood("sad");
-        return;
-      }
-
-      let nextMood = "happy";
-      const match = reply.match(/^\[mood:([a-z]+)\]\s*/i);
-      if (match) {
-        nextMood = match[1].toLowerCase();
-        reply = reply.slice(match[0].length).trim();
-      }
-      bubble.textContent = reply;
-      speech.textContent = reply.slice(0, 180);
-      statusEl.textContent = "";
-      setMood(nextMood);
-
-      hist.push({ role: "user", text }, { role: "model", text: reply });
-      localStorage.setItem(HIST_STORE, JSON.stringify(hist.slice(-12)));
+      sendToKomi(text);
     });
 
-    try {
-      const savedHist = JSON.parse(localStorage.getItem(HIST_STORE) || "[]").slice(-8);
-      for (const t of savedHist) addMsg(t.role === "model" ? "bot" : "user", t.text);
-    } catch {}
-    setMood("happy");
+    document.getElementById("openSettings").addEventListener("click", () => {
+      apiKeyInput.value = localStorage.getItem("komi_gemini_key") || "";
+      renderFloat();
+      backdrop.classList.add("open");
+    });
+    document.getElementById("closeSettings").addEventListener("click", () => backdrop.classList.remove("open"));
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.classList.remove("open"); });
+
+    document.getElementById("saveKeyBtn").addEventListener("click", () => {
+      localStorage.setItem("komi_gemini_key", apiKeyInput.value.trim());
+      speech.textContent = "*smiles* API key saved.";
+      backdrop.classList.remove("open");
+    });
+
+    floatBtn.addEventListener("click", () => {
+      const next = localStorage.getItem("komi_float_on") !== "ON";
+      if (window.KomiOverlay && typeof window.KomiOverlay.setFloat === "function") {
+        window.KomiOverlay.setFloat(next);
+      } else {
+        localStorage.setItem("komi_float_on", next ? "ON" : "OFF");
+        renderFloat();
+      }
+    });
+
+    document.getElementById("clearChatBtn").addEventListener("click", () => {
+      chatLog.innerHTML = "";
+      speech.textContent = "*holds up notebook* Ready when you are.";
+      syncChatState();
+      backdrop.classList.remove("open");
+    });
+
+    renderFloat();
+    syncChatState();
   </script>
-
-<script id="komi-float-sync">
-(function () {
-  function syncFloatClass() {
-    document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
-  }
-  window.__setKomiImeLift = function (dp) {
-    const val = Math.max(0, Number(dp) || 0);
-    document.documentElement.style.setProperty("--komi-ime-lift", val + "px");
-    window.scrollTo(0, 0);
-  };
-  const origRender = window.renderFloat;
-  window.renderFloat = function () {
-    if (typeof origRender === "function") origRender();
-    syncFloatClass();
-  };
-  window.addEventListener("storage", syncFloatClass);
-  document.addEventListener("DOMContentLoaded", syncFloatClass);
-  syncFloatClass();
-})();
-</script>
-
-<style id="komi-primary1-polish">
-  :root {
-    --komi-nav-inset: 56px;
-    --komi-ime-lift: 0px;
-  }
-  /* Allow normal touch & focus on WebView; keep outer scroll locked */
-  html, body {
-    position: relative !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    min-height: 100% !important;
-    overflow-x: hidden !important;
-  }
-  .wrap {
-    padding-bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 12px) !important;
-    box-sizing: border-box !important;
-  }
-  /* Keep composer in normal flow so it is always tappable, lifted only by IME */
-  .actions-row {
-    margin-bottom: 6px !important;
-    pointer-events: auto !important;
-  }
-  form#chatForm.composer,
-  .composer {
-    position: relative !important;
-    bottom: auto !important;
-    left: auto !important;
-    right: auto !important;
-    transform: translateY(calc(-1 * var(--komi-ime-lift))) !important;
-    margin-bottom: var(--komi-nav-inset) !important;
-    pointer-events: auto !important;
-    z-index: 40 !important;
-    transition: transform 0.12s ease-out;
-  }
-  .stage-row {
-    align-items: flex-start !important;
-    gap: 6px !important;
-  }
-  #speech.thought-bubble {
-    margin-top: 6px !important;
-    align-self: flex-start !important;
-  }
-  body.komi-floating #speech.thought-bubble {
-    display: none !important;
-  }
-</style>
-<script id="komi-primary1-state">
-(function () {
-  function syncFloatClass() {
-    document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
-  }
-  window.__setKomiImeLift = function (imeDp, navDp) {
-    const ime = Math.max(0, Number(imeDp) || 0);
-    const nav = Math.max(48, Number(navDp) || 56);
-    document.documentElement.style.setProperty("--komi-ime-lift", ime + "px");
-    document.documentElement.style.setProperty("--komi-nav-inset", nav + "px");
-  };
-  const origRender = window.renderFloat;
-  window.renderFloat = function () {
-    if (typeof origRender === "function") origRender();
-    syncFloatClass();
-  };
-  window.addEventListener("storage", syncFloatClass);
-  syncFloatClass();
-})();
-</script>
 </body>
 </html>

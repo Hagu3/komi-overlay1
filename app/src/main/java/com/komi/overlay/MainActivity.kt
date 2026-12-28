@@ -30,13 +30,14 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION")
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         val container = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+            setBackgroundColor(android.graphics.Color.parseColor("#0b0f17"))
         }
 
         val wv = WebView(this).apply {
@@ -44,8 +45,8 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            isScrollContainer = false
             overScrollMode = WebView.OVER_SCROLL_NEVER
+            setBackgroundColor(android.graphics.Color.parseColor("#0b0f17"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             addJavascriptInterface(KomiBridge(), "KomiOverlay")
@@ -70,18 +71,7 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val density = resources.displayMetrics.density
-            val navDp = bars.bottom / density
-            val imeLiftDp = (ime.bottom - bars.bottom).coerceAtLeast(0) / density
-
-            // Keep top & side system-bar padding fixed so Komi never shifts up
-            v.setPadding(bars.left, bars.top, bars.right, 0)
-
-            wv.evaluateJavascript(
-                "window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; " +
-                    "if (typeof window.__setKomiImeLift === 'function') window.__setKomiImeLift($imeLiftDp, $navDp);",
-                null
-            )
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             insets
         }
     }
