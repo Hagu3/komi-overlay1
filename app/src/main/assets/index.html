@@ -216,31 +216,73 @@
 <style id="komi-safe-spacing">
   html, body {
     margin: 0 !important;
-    padding: 8px 0 10px 0 !important;
+    padding: 8px 0 0 0 !important;
     box-sizing: border-box;
     overflow: hidden !important;
     height: 100%;
+    display: flex;
+    flex-direction: column;
   }
   .header, header, .topbar, .title-bar {
-    margin-top: 0 !important;
-    padding-top: 6px !important;
+    flex: 0 0 auto;
+    margin: 0 !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
   }
+  /* 2) Komi starts bigger, smoothly shrinks when chatting starts */
   .stage, [class*="stage"], [class*="avatar-row"] {
+    flex: 0 0 auto;
     align-items: flex-start !important;
-    gap: 2px !important;
-    column-gap: 2px !important;
+    gap: 4px !important;
+    column-gap: 4px !important;
+    min-height: 220px;
+    padding-top: 12px !important;
+    padding-bottom: 8px !important;
+    transition: min-height 0.45s ease, padding 0.45s ease, margin 0.45s ease;
+  }
+  .stage img, [class*="stage"] img, [class*="avatar"] img {
+    transform: scale(1.28);
+    transform-origin: top center;
+    transition: transform 0.45s ease;
   }
   .thought-bubble, [class*="thought"] {
     margin-left: 0 !important;
     margin-top: 6px !important;
     align-self: flex-start !important;
   }
-  .messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"] {
-    overflow-y: auto !important;
+  /* 3) When chatting, Komi rises to touch the status bar & chat box grows */
+  body.komi-chatting .stage,
+  body.komi-chatting [class*="stage"],
+  body.komi-chatting [class*="avatar-row"] {
+    min-height: 120px !important;
+    padding-top: 0 !important;
+    padding-bottom: 2px !important;
+    margin-top: 0 !important;
   }
+  body.komi-chatting .stage img,
+  body.komi-chatting [class*="stage"] img,
+  body.komi-chatting [class*="avatar"] img {
+    transform: scale(1.0);
+  }
+  .messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"] {
+    flex: 1 1 auto !important;
+    min-height: 110px;
+    overflow-y: auto !important;
+    transition: all 0.45s ease;
+  }
+  .actions, .quick-actions, [class*="quick-action"] {
+    flex: 0 0 auto;
+    margin-top: 4px !important;
+    margin-bottom: 4px !important;
+  }
+  /* 1) Sit Ask Komi flush on the navigation bar */
   .input-bar, .composer, .chat-input, [class*="input-row"], [class*="composer"] {
+    flex: 0 0 auto;
     position: relative !important;
-    bottom: auto !important;
+    bottom: 0 !important;
+    margin-top: 2px !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 4px !important;
     transform: translateY(calc(-1 * var(--komi-ime-lift, 0px)));
     transition: transform 0.14s ease-out;
     z-index: 20;
@@ -562,19 +604,37 @@
   function syncFloatClass() {
     document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
   }
+  function syncChatState() {
+    const msgs = document.querySelector('.messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"]');
+    const hasMessages = msgs && msgs.children.length > 0;
+    const input = document.querySelector('input, textarea');
+    const focused = input && document.activeElement === input;
+    document.body.classList.toggle("komi-chatting", Boolean(hasMessages || focused));
+  }
   window.__setKomiImeLift = function (dp) {
     const val = Math.max(0, Number(dp) || 0);
     document.documentElement.style.setProperty("--komi-ime-lift", val + "px");
     window.scrollTo(0, 0);
+    syncChatState();
   };
   const origRender = window.renderFloat;
   window.renderFloat = function () {
     if (typeof origRender === "function") origRender();
     syncFloatClass();
   };
+  document.addEventListener("focusin", syncChatState);
+  document.addEventListener("focusout", () => setTimeout(syncChatState, 120));
   window.addEventListener("storage", syncFloatClass);
-  document.addEventListener("DOMContentLoaded", syncFloatClass);
+  document.addEventListener("DOMContentLoaded", () => {
+    syncFloatClass();
+    syncChatState();
+    const msgs = document.querySelector('.messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"]');
+    if (msgs) {
+      new MutationObserver(syncChatState).observe(msgs, { childList: true });
+    }
+  });
   syncFloatClass();
+  syncChatState();
 })();
 </script>
 
