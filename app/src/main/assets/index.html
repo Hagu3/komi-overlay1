@@ -583,32 +583,44 @@
     --komi-nav-inset: 0px;
     --komi-ime-lift: 0px;
   }
+  /* Hard-lock the outer document so WebView can never scroll Komi up */
   html, body {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
     overflow: hidden !important;
     overscroll-behavior: none !important;
   }
   .wrap {
-    padding-bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 64px) !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    padding-bottom: calc(var(--komi-nav-inset) + 116px) !important;
+    box-sizing: border-box !important;
   }
-  /* Pin Ask Komi so only it rides above the keyboard */
+  /* Move ONLY the quick actions and Ask Komi bar above the keyboard */
   form#chatForm.composer,
   .composer {
     position: fixed !important;
     left: 12px !important;
     right: 12px !important;
-    bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift)) !important;
+    bottom: var(--komi-nav-inset) !important;
     margin: 0 !important;
     z-index: 30 !important;
-    transition: bottom 0.14s ease-out;
+    transform: translateY(calc(-1 * var(--komi-ime-lift))) !important;
+    transition: transform 0.12s ease-out;
   }
   .actions-row {
     position: fixed !important;
     left: 12px !important;
     right: 12px !important;
-    bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 54px) !important;
+    bottom: calc(var(--komi-nav-inset) + 56px) !important;
     margin: 0 !important;
     z-index: 25 !important;
-    transition: bottom 0.14s ease-out;
+    transform: translateY(calc(-1 * var(--komi-ime-lift))) !important;
+    transition: transform 0.12s ease-out;
   }
   .stage-row {
     align-items: flex-start !important;
@@ -632,16 +644,7 @@
     const nav = Math.max(0, Number(navDp) || 0);
     document.documentElement.style.setProperty("--komi-ime-lift", ime + "px");
     document.documentElement.style.setProperty("--komi-nav-inset", nav + "px");
-    window.scrollTo(0, 0);
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
   };
-  const input = document.getElementById("chatInput");
-  if (input) {
-    input.addEventListener("focus", () => {
-      setTimeout(() => { window.scrollTo(0, 0); document.body.scrollTop = 0; }, 0);
-    });
-  }
   const origRender = window.renderFloat;
   window.renderFloat = function () {
     if (typeof origRender === "function") origRender();
