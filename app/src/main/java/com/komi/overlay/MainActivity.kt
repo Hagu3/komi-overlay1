@@ -46,6 +46,9 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             overScrollMode = WebView.OVER_SCROLL_NEVER
+            setOnScrollChangeListener { v, scrollX, scrollY, _, _ ->
+                if (scrollY != 0) v.scrollTo(0, 0)
+            }
             setBackgroundColor(android.graphics.Color.parseColor("#0b0f17"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -72,6 +75,8 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            wv.scrollTo(0, 0)
+            wv.post { wv.scrollTo(0, 0) }
             insets
         }
     }

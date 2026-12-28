@@ -354,7 +354,14 @@
 
     document.getElementById("openSettings").addEventListener("click", () => {
       apiKeyInput.value = localStorage.getItem("komi_gemini_key") || "";
-      renderFloat();
+  
+    setInterval(() => {
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
+      if (document.documentElement.scrollTop !== 0) document.documentElement.scrollTop = 0;
+      if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
+    }, 80);
+
+    renderFloat();
       backdrop.classList.add("open");
     });
     document.getElementById("closeSettings").addEventListener("click", () => backdrop.classList.remove("open"));
