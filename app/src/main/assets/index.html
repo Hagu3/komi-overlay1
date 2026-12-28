@@ -213,6 +213,41 @@
     .primary { background: var(--blue); border-color: var(--blue); color: #fff; }
   </style>
 
+<style id="komi-safe-spacing">
+  html, body {
+    margin: 0 !important;
+    padding: 8px 0 10px 0 !important;
+    box-sizing: border-box;
+    overflow: hidden !important;
+    height: 100%;
+  }
+  .header, header, .topbar, .title-bar {
+    margin-top: 0 !important;
+    padding-top: 6px !important;
+  }
+  .stage, [class*="stage"], [class*="avatar-row"] {
+    align-items: flex-start !important;
+    gap: 2px !important;
+    column-gap: 2px !important;
+  }
+  .thought-bubble, [class*="thought"] {
+    margin-left: 0 !important;
+    margin-top: 6px !important;
+    align-self: flex-start !important;
+  }
+  .messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"] {
+    overflow-y: auto !important;
+  }
+  .input-bar, .composer, .chat-input, [class*="input-row"], [class*="composer"] {
+    position: relative !important;
+    bottom: auto !important;
+    transform: translateY(calc(-1 * var(--komi-ime-lift, 0px)));
+    transition: transform 0.14s ease-out;
+    z-index: 20;
+  }
+  body.komi-floating .thought-bubble { display: none; }
+</style>
+
 </head>
 <body>
   <div class="app-title">Komi Overlay</div>
@@ -522,84 +557,86 @@
     setMood("happy");
   </script>
 
-<style id="komi-safe-spacing">
-  html, body {
-    margin: 0 !important;
-    padding: 0 !important;
-    height: 100% !important;
-    overflow: hidden !important;
-  }
-  .wrap {
-    height: 100% !important;
-    display: flex !important;
-    flex-direction: column !important;
-    overflow: hidden !important;
-  }
-  .top-bar {
-    flex: 0 0 auto !important;
-  }
-  .stage-row {
-    flex: 0 0 auto !important;
-    align-items: flex-start !important;
-    gap: 6px !important;
-    transition: padding 0.35s ease, margin 0.35s ease;
-  }
-  #komi-avatar {
-    transform: none !important;
-    max-height: 175px !important;
-    width: auto !important;
-    transition: max-height 0.35s ease;
-  }
-  body.komi-chatting #komi-avatar {
-    max-height: 118px !important;
-  }
-  body.komi-chatting .stage-row {
-    padding-top: 2px !important;
-    padding-bottom: 2px !important;
-  }
-  #chatLog {
-    flex: 1 1 auto !important;
-    min-height: 90px !important;
-    overflow-y: auto !important;
-  }
-  .actions-row {
-    flex: 0 0 auto !important;
-  }
-  form#chatForm.composer,
-  .composer {
-    flex: 0 0 auto !important;
-    position: static !important;
-    transform: none !important;
-    margin-top: 4px !important;
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-  }
-  body.komi-floating #speech.thought-bubble {
-    display: none !important;
-  }
-</style>
 <script id="komi-float-sync">
 (function () {
   function syncFloatClass() {
     document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
   }
-  function syncChatState() {
-    const form = document.getElementById("chatForm");
-    const sent = document.body.dataset.komiSent === "1";
-    const log = document.getElementById("chatLog");
-    const hasReply = Boolean(log && log.querySelectorAll('.msg, .bubble, [class*="msg"], [class*="row"]').length > 1);
-    document.body.classList.toggle("komi-chatting", sent || hasReply);
-    if (form) form.style.transform = "none";
-  }
-  window.__setKomiImeLift = function () {
-    document.documentElement.style.setProperty("--komi-ime-lift", "0px");
+  window.__setKomiImeLift = function (dp) {
+    const val = Math.max(0, Number(dp) || 0);
+    document.documentElement.style.setProperty("--komi-ime-lift", val + "px");
     window.scrollTo(0, 0);
   };
+  const origRender = window.renderFloat;
+  window.renderFloat = function () {
+    if (typeof origRender === "function") origRender();
+    syncFloatClass();
+  };
+  window.addEventListener("storage", syncFloatClass);
+  document.addEventListener("DOMContentLoaded", syncFloatClass);
+  syncFloatClass();
+})();
+</script>
+
+<style id="komi-primary1-polish">
+  /* 1) Sit Ask Komi flush on the nav bar */
+  form#chatForm.composer,
+  .composer {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+    bottom: 0 !important;
+    transform: none !important;
+  }
+  /* 2) Bigger Komi at rest, side-by-side thought bubble near head */
+  .stage-row {
+    align-items: flex-start !important;
+    gap: 6px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+    transition: padding 0.45s ease, margin 0.45s ease;
+  }
+  #komi-avatar {
+    max-height: 210px !important;
+    width: auto !important;
+    transition: max-height 0.45s ease;
+  }
+  #speech.thought-bubble {
+    margin-top: 6px !important;
+    align-self: flex-start !important;
+  }
+  /* 3) Shrink Komi toward Shouko Komi bar & expand chat box on chat */
+  body.komi-chatting .stage-row {
+    padding-top: 0 !important;
+    padding-bottom: 2px !important;
+    margin-top: 0 !important;
+  }
+  body.komi-chatting #komi-avatar {
+    max-height: 112px !important;
+  }
+  body.komi-chatting #chatLog {
+    min-height: 260px !important;
+    transition: min-height 0.45s ease;
+  }
+  body.komi-floating #speech.thought-bubble {
+    display: none !important;
+  }
+</style>
+<script id="komi-primary1-state">
+(function () {
+  function syncFloatClass() {
+    document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
+  }
+  function syncChatState() {
+    const log = document.getElementById("chatLog");
+    const sent = document.body.dataset.komiSent === "1";
+    const msgs = log ? log.querySelectorAll('.msg, .bubble, [class*="msg"], [class*="row"]').length : 0;
+    document.body.classList.toggle("komi-chatting", sent || msgs > 1);
+  }
   const form = document.getElementById("chatForm");
   if (form) {
     form.addEventListener("submit", () => {
       document.body.dataset.komiSent = "1";
-      setTimeout(syncChatState, 50);
+      setTimeout(syncChatState, 60);
     });
   }
   const clearBtn = document.getElementById("clearChatBtn");
@@ -616,9 +653,7 @@
   };
   window.addEventListener("storage", syncFloatClass);
   const log = document.getElementById("chatLog");
-  if (log) {
-    new MutationObserver(syncChatState).observe(log, { childList: true, subtree: true });
-  }
+  if (log) new MutationObserver(syncChatState).observe(log, { childList: true, subtree: true });
   syncFloatClass();
   syncChatState();
 })();
