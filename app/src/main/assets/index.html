@@ -580,10 +580,10 @@
 
 <style id="komi-primary1-polish">
   :root {
-    --komi-nav-inset: 0px;
+    --komi-nav-inset: 52px;
     --komi-ime-lift: 0px;
   }
-  /* Hard-lock the outer document so WebView can never scroll Komi up */
+  /* Keep outer frame locked so WebView never scrolls Komi up, while respecting nav bar */
   html, body {
     position: fixed !important;
     inset: 0 !important;
@@ -596,31 +596,31 @@
   }
   .wrap {
     height: 100% !important;
-    overflow: hidden !important;
-    padding-bottom: calc(var(--komi-nav-inset) + 116px) !important;
+    overflow-y: auto !important;
+    padding-bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 124px) !important;
     box-sizing: border-box !important;
   }
-  /* Move ONLY the quick actions and Ask Komi bar above the keyboard */
+  /* Keep Ask Komi above the nav bar & tappable */
   form#chatForm.composer,
   .composer {
     position: fixed !important;
     left: 12px !important;
     right: 12px !important;
-    bottom: var(--komi-nav-inset) !important;
+    bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift)) !important;
     margin: 0 !important;
-    z-index: 30 !important;
-    transform: translateY(calc(-1 * var(--komi-ime-lift))) !important;
-    transition: transform 0.12s ease-out;
+    z-index: 40 !important;
+    pointer-events: auto !important;
+    transition: bottom 0.12s ease-out;
   }
   .actions-row {
     position: fixed !important;
     left: 12px !important;
     right: 12px !important;
-    bottom: calc(var(--komi-nav-inset) + 56px) !important;
+    bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 60px) !important;
     margin: 0 !important;
-    z-index: 25 !important;
-    transform: translateY(calc(-1 * var(--komi-ime-lift))) !important;
-    transition: transform 0.12s ease-out;
+    z-index: 35 !important;
+    pointer-events: auto !important;
+    transition: bottom 0.12s ease-out;
   }
   .stage-row {
     align-items: flex-start !important;
@@ -641,10 +641,16 @@
   }
   window.__setKomiImeLift = function (imeDp, navDp) {
     const ime = Math.max(0, Number(imeDp) || 0);
-    const nav = Math.max(0, Number(navDp) || 0);
+    const nav = Math.max(48, Number(navDp) || 52);
     document.documentElement.style.setProperty("--komi-ime-lift", ime + "px");
     document.documentElement.style.setProperty("--komi-nav-inset", nav + "px");
   };
+  const input = document.getElementById("chatInput");
+  if (input) {
+    input.addEventListener("touchend", () => {
+      setTimeout(() => { input.focus(); }, 0);
+    }, { passive: true });
+  }
   const origRender = window.renderFloat;
   window.renderFloat = function () {
     if (typeof origRender === "function") origRender();
