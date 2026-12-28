@@ -215,21 +215,17 @@
 
 <style id="komi-safe-spacing">
   html, body {
-    height: 100%;
-    margin: 0;
-    padding: 6px 0 6px 0 !important;
+    margin: 0 !important;
+    padding: 8px 0 10px 0 !important;
     box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    overflow: hidden !important;
+    height: 100%;
   }
   .header, header, .topbar, .title-bar {
-    flex: 0 0 auto;
     margin-top: 0 !important;
-    padding-top: 4px !important;
+    padding-top: 6px !important;
   }
   .stage, [class*="stage"], [class*="avatar-row"] {
-    flex: 0 0 auto;
     align-items: flex-start !important;
     gap: 2px !important;
     column-gap: 2px !important;
@@ -240,19 +236,14 @@
     align-self: flex-start !important;
   }
   .messages, .chat-log, .chat-box, [class*="messages"], [class*="chat-area"] {
-    flex: 1 1 auto;
-    min-height: 0;
     overflow-y: auto !important;
-  }
-  .actions, .quick-actions, [class*="quick-action"] {
-    flex: 0 0 auto;
   }
   .input-bar, .composer, .chat-input, [class*="input-row"], [class*="composer"] {
     position: relative !important;
     bottom: auto !important;
-    flex: 0 0 auto;
-    margin-top: 6px !important;
-    margin-bottom: 2px !important;
+    transform: translateY(calc(-1 * var(--komi-ime-lift, 0px)));
+    transition: transform 0.14s ease-out;
+    z-index: 20;
   }
   body.komi-floating .thought-bubble { display: none; }
 </style>
@@ -571,6 +562,11 @@
   function syncFloatClass() {
     document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
   }
+  window.__setKomiImeLift = function (dp) {
+    const val = Math.max(0, Number(dp) || 0);
+    document.documentElement.style.setProperty("--komi-ime-lift", val + "px");
+    window.scrollTo(0, 0);
+  };
   const origRender = window.renderFloat;
   window.renderFloat = function () {
     if (typeof origRender === "function") origRender();

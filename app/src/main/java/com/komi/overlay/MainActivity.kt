@@ -41,6 +41,8 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+            isScrollContainer = false
+            overScrollMode = WebView.OVER_SCROLL_NEVER
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             addJavascriptInterface(KomiBridge(), "KomiOverlay")
@@ -65,8 +67,18 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val bottomPad = maxOf(bars.bottom, ime.bottom)
-            v.setPadding(bars.left, bars.top, bars.right, bottomPad)
+            val density = resources.displayMetrics.density
+            val imeLiftPx = (ime.bottom - bars.bottom).coerceAtLeast(0)
+            val imeLiftDp = imeLiftPx / density
+
+            // Keep outer WebView pinned to system bars only (never shift Komi into status bar)
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+
+            wv.evaluateJavascript(
+                "window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; " +
+                    "if (typeof window.__setKomiImeLift === 'function') window.__setKomiImeLift($imeLiftDp);",
+                null
+            )
             insets
         }
     }
