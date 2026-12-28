@@ -529,45 +529,50 @@
     height: 100% !important;
     overflow: hidden !important;
   }
-  /* 1) Sit Ask Komi flush on the navigation bar */
-  form#chatForm.composer,
-  .composer {
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-    bottom: 0 !important;
+  .wrap {
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
   }
-  /* 2) Bigger Komi at rest, smoothly shrinks when chatting */
+  .top-bar {
+    flex: 0 0 auto !important;
+  }
   .stage-row {
+    flex: 0 0 auto !important;
     align-items: flex-start !important;
     gap: 6px !important;
-    padding-top: 10px !important;
-    padding-bottom: 10px !important;
-    transition: padding 0.45s ease, margin 0.45s ease;
+    transition: padding 0.35s ease, margin 0.35s ease;
   }
   #komi-avatar {
-    transform: scale(1.28);
-    transform-origin: top center;
-    transition: transform 0.45s ease;
-  }
-  #speech.thought-bubble {
-    margin-top: 6px !important;
-    align-self: flex-start !important;
-  }
-  /* 3) When chatting, Komi shrinks & rises until touching Shouko Komi bar while #chatLog grows */
-  body.komi-chatting .stage-row {
-    padding-top: 0 !important;
-    padding-bottom: 2px !important;
-    margin-top: 0 !important;
+    transform: none !important;
+    max-height: 175px !important;
+    width: auto !important;
+    transition: max-height 0.35s ease;
   }
   body.komi-chatting #komi-avatar {
-    transform: scale(0.95);
+    max-height: 118px !important;
+  }
+  body.komi-chatting .stage-row {
+    padding-top: 2px !important;
+    padding-bottom: 2px !important;
   }
   #chatLog {
-    transition: flex 0.45s ease, min-height 0.45s ease;
-  }
-  body.komi-chatting #chatLog {
     flex: 1 1 auto !important;
-    min-height: 220px !important;
+    min-height: 90px !important;
+    overflow-y: auto !important;
+  }
+  .actions-row {
+    flex: 0 0 auto !important;
+  }
+  form#chatForm.composer,
+  .composer {
+    flex: 0 0 auto !important;
+    position: static !important;
+    transform: none !important;
+    margin-top: 4px !important;
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
   }
   body.komi-floating #speech.thought-bubble {
     display: none !important;
@@ -579,29 +584,40 @@
     document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
   }
   function syncChatState() {
+    const form = document.getElementById("chatForm");
+    const sent = document.body.dataset.komiSent === "1";
     const log = document.getElementById("chatLog");
-    const hasMessages = Boolean(log && (log.children.length > 0 || (log.textContent || "").trim().length > 0));
-    const input = document.getElementById("chatInput");
-    const focused = Boolean(input && document.activeElement === input);
-    document.body.classList.toggle("komi-chatting", hasMessages || focused);
+    const hasReply = Boolean(log && log.querySelectorAll('.msg, .bubble, [class*="msg"], [class*="row"]').length > 1);
+    document.body.classList.toggle("komi-chatting", sent || hasReply);
+    if (form) form.style.transform = "none";
   }
-  window.__setKomiImeLift = function (dp) {
-    const val = Math.max(0, Number(dp) || 0);
-    document.documentElement.style.setProperty("--komi-ime-lift", val + "px");
+  window.__setKomiImeLift = function () {
+    document.documentElement.style.setProperty("--komi-ime-lift", "0px");
     window.scrollTo(0, 0);
-    syncChatState();
   };
+  const form = document.getElementById("chatForm");
+  if (form) {
+    form.addEventListener("submit", () => {
+      document.body.dataset.komiSent = "1";
+      setTimeout(syncChatState, 50);
+    });
+  }
+  const clearBtn = document.getElementById("clearChatBtn");
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      document.body.dataset.komiSent = "0";
+      document.body.classList.remove("komi-chatting");
+    });
+  }
   const origRender = window.renderFloat;
   window.renderFloat = function () {
     if (typeof origRender === "function") origRender();
     syncFloatClass();
   };
-  document.addEventListener("focusin", syncChatState);
-  document.addEventListener("focusout", () => setTimeout(syncChatState, 120));
   window.addEventListener("storage", syncFloatClass);
   const log = document.getElementById("chatLog");
   if (log) {
-    new MutationObserver(syncChatState).observe(log, { childList: true, subtree: true, characterData: true });
+    new MutationObserver(syncChatState).observe(log, { childList: true, subtree: true });
   }
   syncFloatClass();
   syncChatState();
