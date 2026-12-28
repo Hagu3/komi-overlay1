@@ -19,6 +19,7 @@ import android.widget.TextView
 class OverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var rootView: View? = null
+    private var thoughtView: View? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -51,12 +52,6 @@ class OverlayService : Service() {
             y = topSafe + dp(52)
         }
 
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-        }
-
         val avatar = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(56), dp(88))
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -65,7 +60,7 @@ class OverlayService : Service() {
             }
         }
 
-        // Click-through thought box aligned near Komi's head with minimal gap
+        // Separate click-through window for the thought box
         val thought = TextView(this).apply {
             text = "*holds up notebook*"
             textSize = 11.5f
@@ -79,20 +74,21 @@ class OverlayService : Service() {
                 setColor(Color.parseColor("#D910182B"))
                 setStroke(dp(1), Color.parseColor("#233863"))
             }
-            setOnTouchListener { _, _ -> false }
         }
 
-        row.addView(avatar)
-        row.addView(
-            thought,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                leftMargin = dp(2)
-                topMargin = dp(6)
-            }
-        )
+        val thoughtLp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            flag,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = lp.x + dp(58)
+            y = lp.y + dp(6)
+        }
 
         var dx = 0f
         var dy = 0f
@@ -104,23 +100,31 @@ class OverlayService : Service() {
                     dx = e.rawX; dy = e.rawY; sx = lp.x; sy = lp.y; true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val maxX = (metrics.widthPixels - row.width).coerceAtLeast(0)
-                    val maxY = (metrics.heightPixels - row.height - bottomSafe).coerceAtLeast(topSafe)
+                    val maxX = (metrics.widthPixels - avatar.width).coerceAtLeast(0)
+                    val maxY = (metrics.heightPixels - avatar.height - bottomSafe).coerceAtLeast(topSafe)
                     lp.x = (sx + (e.rawX - dx)).toInt().coerceIn(0, maxX)
                     lp.y = (sy + (e.rawY - dy)).toInt().coerceIn(topSafe, maxY)
-                    windowManager?.updateViewLayout(row, lp); true
+                    thoughtLp.x = lp.x + dp(58)
+                    thoughtLp.y = lp.y + dp(6)
+                    runCatching { windowManager?.updateViewLayout(avatar, lp) }
+                    runCatching { windowManager?.updateViewLayout(thought, thoughtLp) }
+                    true
                 }
                 else -> false
             }
         }
 
-        rootView = row
-        runCatching { windowManager?.addView(row, lp) }
+        rootView = avatar
+        thoughtView = thought
+        runCatching { windowManager?.addView(avatar, lp) }
+        runCatching { windowManager?.addView(thought, thoughtLp) }
     }
 
     override fun onDestroy() {
         rootView?.let { runCatching { windowManager?.removeView(it) } }
+        thoughtView?.let { runCatching { windowManager?.removeView(it) } }
         rootView = null
+        thoughtView = null
         windowManager = null
         super.onDestroy()
     }
