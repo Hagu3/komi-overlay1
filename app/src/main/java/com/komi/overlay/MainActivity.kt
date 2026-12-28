@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -28,6 +29,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
 
         val container = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -68,15 +71,15 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val density = resources.displayMetrics.density
-            val imeLiftPx = (ime.bottom - bars.bottom).coerceAtLeast(0)
-            val imeLiftDp = imeLiftPx / density
+            val navDp = bars.bottom / density
+            val imeLiftDp = (ime.bottom - bars.bottom).coerceAtLeast(0) / density
 
-            // Keep outer WebView pinned to system bars only (never shift Komi into status bar)
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            // Keep top & side system-bar padding fixed so Komi never shifts up
+            v.setPadding(bars.left, bars.top, bars.right, 0)
 
             wv.evaluateJavascript(
                 "window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; " +
-                    "if (typeof window.__setKomiImeLift === 'function') window.__setKomiImeLift($imeLiftDp);",
+                    "if (typeof window.__setKomiImeLift === 'function') window.__setKomiImeLift($imeLiftDp, $navDp);",
                 null
             )
             insets

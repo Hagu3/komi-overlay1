@@ -579,43 +579,44 @@
 </script>
 
 <style id="komi-primary1-polish">
-  /* 1) Sit Ask Komi flush on the nav bar */
+  :root {
+    --komi-nav-inset: 0px;
+    --komi-ime-lift: 0px;
+  }
+  html, body {
+    overflow: hidden !important;
+    overscroll-behavior: none !important;
+  }
+  .wrap {
+    padding-bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 64px) !important;
+  }
+  /* Pin Ask Komi so only it rides above the keyboard */
   form#chatForm.composer,
   .composer {
-    margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
-    bottom: 0 !important;
-    transform: none !important;
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift)) !important;
+    margin: 0 !important;
+    z-index: 30 !important;
+    transition: bottom 0.14s ease-out;
   }
-  /* 2) Bigger Komi at rest, side-by-side thought bubble near head */
+  .actions-row {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 54px) !important;
+    margin: 0 !important;
+    z-index: 25 !important;
+    transition: bottom 0.14s ease-out;
+  }
   .stage-row {
     align-items: flex-start !important;
     gap: 6px !important;
-    padding-top: 8px !important;
-    padding-bottom: 8px !important;
-    transition: padding 0.45s ease, margin 0.45s ease;
-  }
-  #komi-avatar {
-    max-height: 210px !important;
-    width: auto !important;
-    transition: max-height 0.45s ease;
   }
   #speech.thought-bubble {
     margin-top: 6px !important;
     align-self: flex-start !important;
-  }
-  /* 3) Shrink Komi toward Shouko Komi bar & expand chat box on chat */
-  body.komi-chatting .stage-row {
-    padding-top: 0 !important;
-    padding-bottom: 2px !important;
-    margin-top: 0 !important;
-  }
-  body.komi-chatting #komi-avatar {
-    max-height: 112px !important;
-  }
-  body.komi-chatting #chatLog {
-    min-height: 260px !important;
-    transition: min-height 0.45s ease;
   }
   body.komi-floating #speech.thought-bubble {
     display: none !important;
@@ -626,24 +627,19 @@
   function syncFloatClass() {
     document.body.classList.toggle("komi-floating", localStorage.getItem("komi_float_on") === "ON");
   }
-  function syncChatState() {
-    const log = document.getElementById("chatLog");
-    const sent = document.body.dataset.komiSent === "1";
-    const msgs = log ? log.querySelectorAll('.msg, .bubble, [class*="msg"], [class*="row"]').length : 0;
-    document.body.classList.toggle("komi-chatting", sent || msgs > 1);
-  }
-  const form = document.getElementById("chatForm");
-  if (form) {
-    form.addEventListener("submit", () => {
-      document.body.dataset.komiSent = "1";
-      setTimeout(syncChatState, 60);
-    });
-  }
-  const clearBtn = document.getElementById("clearChatBtn");
-  if (clearBtn) {
-    clearBtn.addEventListener("click", () => {
-      document.body.dataset.komiSent = "0";
-      document.body.classList.remove("komi-chatting");
+  window.__setKomiImeLift = function (imeDp, navDp) {
+    const ime = Math.max(0, Number(imeDp) || 0);
+    const nav = Math.max(0, Number(navDp) || 0);
+    document.documentElement.style.setProperty("--komi-ime-lift", ime + "px");
+    document.documentElement.style.setProperty("--komi-nav-inset", nav + "px");
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  };
+  const input = document.getElementById("chatInput");
+  if (input) {
+    input.addEventListener("focus", () => {
+      setTimeout(() => { window.scrollTo(0, 0); document.body.scrollTop = 0; }, 0);
     });
   }
   const origRender = window.renderFloat;
@@ -652,10 +648,7 @@
     syncFloatClass();
   };
   window.addEventListener("storage", syncFloatClass);
-  const log = document.getElementById("chatLog");
-  if (log) new MutationObserver(syncChatState).observe(log, { childList: true, subtree: true });
   syncFloatClass();
-  syncChatState();
 })();
 </script>
 </body>
