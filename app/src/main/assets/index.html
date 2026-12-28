@@ -383,6 +383,36 @@
       }
     });
 
+    function runQuickAction(label, fn, fallbackMsg) {
+      let status = fallbackMsg;
+      try {
+        if (window.KomiOverlay) {
+          const out = fn(window.KomiOverlay);
+          if (typeof out === "string" && out.trim()) status = out.trim();
+        }
+      } catch (err) {
+        status = label + " failed: " + err.message;
+      }
+      speech.textContent = "*holds up notebook* " + status;
+      addMsg(status, "komi");
+    }
+
+    document.getElementById("lightOnBtn").addEventListener("click", () => {
+      runQuickAction("Light ON", (b) => b.setTorch(true), "Flashlight ON");
+    });
+    document.getElementById("lightOffBtn").addEventListener("click", () => {
+      runQuickAction("Light OFF", (b) => b.setTorch(false), "Flashlight OFF");
+    });
+    document.getElementById("brightHighBtn").addEventListener("click", () => {
+      runQuickAction("Bright High", (b) => b.setBrightness(1.0), "Brightness 100%");
+    });
+    document.getElementById("brightLowBtn").addEventListener("click", () => {
+      runQuickAction("Bright Low", (b) => b.setBrightness(0.15), "Brightness 15%");
+    });
+    document.getElementById("batteryBtn").addEventListener("click", () => {
+      runQuickAction("Battery", (b) => b.getBattery(), "Battery check unavailable");
+    });
+
     document.getElementById("clearChatBtn").addEventListener("click", () => {
       chatLog.innerHTML = "";
       speech.textContent = "*holds up notebook* Ready when you are.";

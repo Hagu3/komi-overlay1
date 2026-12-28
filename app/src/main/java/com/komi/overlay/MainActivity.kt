@@ -12,6 +12,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.content.Context
+import android.hardware.camera2.CameraManager
+import android.os.BatteryManager
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -139,6 +142,76 @@ class MainActivity : AppCompatActivity() {
             setFloatEnabled(enabled)
             return if (enabled) "ON" else "OFF"
         }
+
+        @JavascriptInterface
+        fun setTorch(enabled: Boolean): String {
+            var result = ""
+            val latch = java.util.concurrent.CountDownLatch(1)
+            runOnUiThread {
+                result = setTorchEnabled(enabled)
+                Toast.makeText(this@MainActivity, result, Toast.LENGTH_SHORT).show()
+                latch.countDown()
+            }
+            latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+            return result
+        }
+
+        @JavascriptInterface
+        fun setBrightness(level: Float): String {
+            val result = setScreenBrightness(level)
+            runOnUiThread {
+                Toast.makeText(this@MainActivity, result, Toast.LENGTH_SHORT).show()
+            }
+            return result
+        }
+
+        @JavascriptInterface
+        fun getBattery(): String {
+            val result = readBatteryStatus()
+            runOnUiThread {
+                Toast.makeText(this@MainActivity, result, Toast.LENGTH_SHORT).show()
+            }
+            return result
+        }
+    }
+
+
+    private fun setTorchEnabled(enabled: Boolean): String {
+        return runCatching {
+            val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val camId = cm.cameraIdList.firstOrNull { id ->
+                val chars = cm.getCameraCharacteristics(id)
+                val hasFlash = chars.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                val facing = chars.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)
+                hasFlash && facing == android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
+            } ?: cm.cameraIdList.firstOrNull()
+            if (camId == null) return "Flashlight unavailable"
+            cm.setTorchMode(camId, enabled)
+            if (enabled) "Flashlight ON" else "Flashlight OFF"
+        }.getOrElse { "Flashlight error: ${it.message}" }
+    }
+
+    private fun setScreenBrightness(level: Float): String {
+        val clamped = level.coerceIn(0.05f, 1.0f)
+        runOnUiThread {
+            val lp = window.attributes
+            lp.screenBrightness = clamped
+            window.attributes = lp
+        }
+        return "Brightness ${(clamped * 100).toInt()}%"
+    }
+
+    private fun readBatteryStatus(): String {
+        return runCatching {
+            val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+            val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val charging = bm.isCharging
+            if (pct >= 0) {
+                "Battery ${pct}% (${if (charging) "charging" else "not charging"})"
+            } else {
+                "Battery status unavailable"
+            }
+        }.getOrElse { "Battery error: ${it.message}" }
     }
 
     companion object {
