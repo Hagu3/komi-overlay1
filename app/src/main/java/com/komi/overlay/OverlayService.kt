@@ -40,8 +40,8 @@ class OverlayService : Service() {
         val metrics = resources.displayMetrics
 
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(90),
+            dp(120),
             flag,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -86,7 +86,7 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = lp.x + dp(58)
+            x = lp.x + dp(92)
             y = lp.y + dp(6)
         }
 
@@ -104,7 +104,7 @@ class OverlayService : Service() {
                     val maxY = (metrics.heightPixels - avatar.height - bottomSafe).coerceAtLeast(topSafe)
                     lp.x = (sx + (e.rawX - dx)).toInt().coerceIn(0, maxX)
                     lp.y = (sy + (e.rawY - dy)).toInt().coerceIn(topSafe, maxY)
-                    thoughtLp.x = lp.x + dp(58)
+                    thoughtLp.x = lp.x + dp(92)
                     thoughtLp.y = lp.y + dp(6)
                     runCatching { windowManager?.updateViewLayout(avatar, lp) }
                     runCatching { windowManager?.updateViewLayout(thought, thoughtLp) }
