@@ -580,47 +580,37 @@
 
 <style id="komi-primary1-polish">
   :root {
-    --komi-nav-inset: 52px;
+    --komi-nav-inset: 56px;
     --komi-ime-lift: 0px;
   }
-  /* Keep outer frame locked so WebView never scrolls Komi up, while respecting nav bar */
+  /* Allow normal touch & focus on WebView; keep outer scroll locked */
   html, body {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
+    position: relative !important;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: hidden !important;
-    overscroll-behavior: none !important;
+    min-height: 100% !important;
+    overflow-x: hidden !important;
   }
   .wrap {
-    height: 100% !important;
-    overflow-y: auto !important;
-    padding-bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 124px) !important;
+    padding-bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 12px) !important;
     box-sizing: border-box !important;
   }
-  /* Keep Ask Komi above the nav bar & tappable */
+  /* Keep composer in normal flow so it is always tappable, lifted only by IME */
+  .actions-row {
+    margin-bottom: 6px !important;
+    pointer-events: auto !important;
+  }
   form#chatForm.composer,
   .composer {
-    position: fixed !important;
-    left: 12px !important;
-    right: 12px !important;
-    bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift)) !important;
-    margin: 0 !important;
+    position: relative !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: auto !important;
+    transform: translateY(calc(-1 * var(--komi-ime-lift))) !important;
+    margin-bottom: var(--komi-nav-inset) !important;
+    pointer-events: auto !important;
     z-index: 40 !important;
-    pointer-events: auto !important;
-    transition: bottom 0.12s ease-out;
-  }
-  .actions-row {
-    position: fixed !important;
-    left: 12px !important;
-    right: 12px !important;
-    bottom: calc(var(--komi-nav-inset) + var(--komi-ime-lift) + 60px) !important;
-    margin: 0 !important;
-    z-index: 35 !important;
-    pointer-events: auto !important;
-    transition: bottom 0.12s ease-out;
+    transition: transform 0.12s ease-out;
   }
   .stage-row {
     align-items: flex-start !important;
@@ -641,16 +631,10 @@
   }
   window.__setKomiImeLift = function (imeDp, navDp) {
     const ime = Math.max(0, Number(imeDp) || 0);
-    const nav = Math.max(48, Number(navDp) || 52);
+    const nav = Math.max(48, Number(navDp) || 56);
     document.documentElement.style.setProperty("--komi-ime-lift", ime + "px");
     document.documentElement.style.setProperty("--komi-nav-inset", nav + "px");
   };
-  const input = document.getElementById("chatInput");
-  if (input) {
-    input.addEventListener("touchend", () => {
-      setTimeout(() => { input.focus(); }, 0);
-    }, { passive: true });
-  }
   const origRender = window.renderFloat;
   window.renderFloat = function () {
     if (typeof origRender === "function") origRender();
