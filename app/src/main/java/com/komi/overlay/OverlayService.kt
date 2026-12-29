@@ -120,8 +120,18 @@ class OverlayService : Service() {
         thoughtView = thought
         thoughtTextView = thought
         runCatching { if (avatar is ImageView) OverlayServiceBridge.avatarView = avatar
-        windowManager?.addView(avatar, lp) }
+        windowManager?.addView(avatar, lp)
+        OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood) }
         runCatching { windowManager?.addView(thought, thoughtLp) }
+    }
+
+    
+    private fun collectImageViews(v: android.view.View?, out: MutableList<android.widget.ImageView>) {
+        if (v == null) return
+        if (v is android.widget.ImageView) out.add(v)
+        if (v is android.view.ViewGroup) {
+            for (i in 0 until v.childCount) collectImageViews(v.getChildAt(i), out)
+        }
     }
 
     override fun onDestroy() {
@@ -152,20 +162,29 @@ object OverlayServiceBridge {
     private var instance: OverlayService? = null
     fun attach(service: OverlayService?) { instance = service; if (service == null) avatarView = null }
     fun updateMood(mood: String) {
-        val svc = instance ?: return
-        val key = mood.trim().lowercase().removeSuffix(".png")
+        val key = mood.trim().lowercase().removeSuffix(".png").ifEmpty { "happy" }
         lastMood = key
+        val svc = instance ?: return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            val view = avatarView ?: run { android.util.Log.w("KomiBridge", "updateMood($key): avatarView is null"); return@post }
-            val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "happy.png")
+            val targets = mutableListOf<android.widget.ImageView>()
+            avatarView?.let { targets.add(it) }
+            svc.collectImageViews(svc.rootView, targets)
+            val uniqueTargets = targets.distinct()
+            if (uniqueTargets.isEmpty()) {
+                android.util.Log.w("KomiBridge", "updateMood($key): no ImageView targets")
+                return@post
+            }
+            val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "idle.png", "happy.png")
             for (name in candidates) {
                 val bmp = runCatching {
                     svc.assets.open(name).use { android.graphics.BitmapFactory.decodeStream(it) }
                 }.getOrNull()
                 if (bmp != null) {
-                    view.setImageBitmap(bmp)
-                    view.invalidate()
-                    android.util.Log.d("KomiBridge", "updateMood -> $name")
+                    uniqueTargets.forEach { iv ->
+                        iv.setImageBitmap(bmp)
+                        iv.invalidate()
+                    }
+                    android.util.Log.d("KomiBridge", "updateMood -> $name on ${uniqueTargets.size} view(s)")
                     return@post
                 }
             }
