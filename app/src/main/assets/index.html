@@ -326,11 +326,11 @@ function syncOverlayMood(mood) {
       const key = (localStorage.getItem("komi_gemini_key") || "").trim();
       if (!key) {
         const reply = "*holds up notebook* Paste a Gemini API key in Settings first.";
-        speech.textContent = reply;
+        speech.textContent = reply; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync(reply, null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll(reply, null); }
         addMsg(reply, "komi");
         return;
       }
-      speech.textContent = "*scribbling in notebook...*";
+      speech.textContent = "*scribbling in notebook...*"; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync("*scribbling in notebook...*", null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll("*scribbling in notebook...*", null); }
       try {
         const res = await fetch(
           "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(key),
@@ -345,11 +345,11 @@ function syncOverlayMood(mood) {
         );
         const data = await res.json();
         const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "*nods quietly*";
-        speech.textContent = reply;
+        speech.textContent = reply; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync(reply, null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll(reply, null); }
         addMsg(reply, "komi");
       } catch (e) {
         const reply = "*looks worried* Could not reach Gemini right now.";
-        speech.textContent = reply;
+        speech.textContent = reply; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync(reply, null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll(reply, null); }
         addMsg(reply, "komi");
       }
     }
@@ -388,7 +388,7 @@ function syncOverlayMood(mood) {
 
     document.getElementById("saveKeyBtn").addEventListener("click", () => {
       localStorage.setItem("komi_gemini_key", apiKeyInput.value.trim());
-      speech.textContent = "*smiles* API key saved.";
+      speech.textContent = "*smiles* API key saved."; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync("*smiles* API key saved.", null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll("*smiles* API key saved.", null); }
       backdrop.classList.remove("open");
     });
 
@@ -412,7 +412,7 @@ function syncOverlayMood(mood) {
       } catch (err) {
         status = label + " failed: " + err.message;
       }
-      speech.textContent = "*holds up notebook* " + status;
+      speech.textContent = "*holds up notebook* " + status; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync("*holds up notebook* " + status, null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll("*holds up notebook* " + status, null); }
       addMsg(status, "komi");
     }
 
@@ -434,7 +434,7 @@ function syncOverlayMood(mood) {
 
     document.getElementById("clearChatBtn").addEventListener("click", () => {
       chatLog.innerHTML = "";
-      speech.textContent = "*holds up notebook* Ready when you are.";
+      speech.textContent = "*holds up notebook* Ready when you are."; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync("*holds up notebook* Ready when you are.", null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll("*holds up notebook* Ready when you are.", null); }
       syncChatState();
       backdrop.classList.remove("open");
     });
