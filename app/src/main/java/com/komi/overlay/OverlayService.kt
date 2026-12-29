@@ -18,7 +18,7 @@ import android.widget.TextView
 
 class OverlayService : Service() {
     private var windowManager: WindowManager? = null
-    private var rootView: View? = null
+    internal var rootView: View? = null
     private var thoughtView: View? = null
     internal var thoughtTextView: TextView? = null
 
@@ -126,7 +126,7 @@ class OverlayService : Service() {
     }
 
     
-    private fun collectImageViews(v: android.view.View?, out: MutableList<android.widget.ImageView>) {
+    internal fun collectImageViews(v: android.view.View?, out: MutableList<android.widget.ImageView>) {
         if (v == null) return
         if (v is android.widget.ImageView) out.add(v)
         if (v is android.view.ViewGroup) {
