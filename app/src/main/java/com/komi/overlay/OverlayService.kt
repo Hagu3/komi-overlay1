@@ -70,7 +70,7 @@ class OverlayService : Service() {
             setTextColor(Color.parseColor("#E5E7EB"))
             setPadding(dp(10), dp(6), dp(10), dp(6))
             maxWidth = dp(220)
-            maxLines = 4
+            maxLines = 3
             ellipsize = TextUtils.TruncateAt.END
             isClickable = false
             isFocusable = false
