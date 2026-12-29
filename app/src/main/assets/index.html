@@ -273,9 +273,14 @@
   <script>
 
 function syncOverlayThought(text) {
+  const val = String(text || '');
+  try {
+    const el = document.getElementById('speech') || document.querySelector('.thought-bubble');
+    if (el) el.textContent = val;
+  } catch (e) {}
   try {
     if (window.KomiBridge && typeof KomiBridge.updateThought === 'function') {
-      KomiBridge.updateThought(String(text || ''));
+      KomiBridge.updateThought(val);
     }
   } catch (e) {}
 }
