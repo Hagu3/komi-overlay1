@@ -145,7 +145,7 @@ class OverlayService : Service() {
 
 
 object OverlayServiceBridge {
-    private var avatarView: ImageView? = null
+    internal var avatarView: ImageView? = null
     private var instance: OverlayService? = null
     fun attach(service: OverlayService?) { instance = service }
     fun updateMood(mood: String) {
