@@ -334,7 +334,7 @@ function syncOverlayMood(mood) {
       speech.textContent = "*scribbling in notebook...*"; window.komiSyncAll("*scribbling in notebook...*", null);
       try {
         const res = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=" + encodeURIComponent(key),
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=" + encodeURIComponent(key),
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -345,11 +345,13 @@ function syncOverlayMood(mood) {
           }
         );
         const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || ("HTTP " + res.status));
         const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "*nods quietly*";
         speech.textContent = reply; window.komiSyncAll(reply, null);
         addMsg(reply, "komi");
       } catch (e) {
-        const reply = "*looks worried* Could not reach Gemini right now.";
+        const detail = (e?.name === "AbortError" ? "Request timed out after 20s" : String(e?.message || e || "network error")).slice(0, 120);
+          const reply = `*looks worried* Could not reach Gemini right now (${detail}).`;
         speech.textContent = reply; window.komiSyncAll(reply, null);
         addMsg(reply, "komi");
       }
