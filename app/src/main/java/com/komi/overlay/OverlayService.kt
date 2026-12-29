@@ -7,10 +7,14 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -120,15 +124,17 @@ class OverlayService : Service() {
         rootView = avatar
         thoughtView = thought
         thoughtTextView = thought
-        runCatching { if (avatar is ImageView) OverlayServiceBridge.avatarView = avatar
-        windowManager?.addView(avatar, lp)
-        OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood) }
+        OverlayServiceBridge.avatarView = avatar
+        runCatching { windowManager?.addView(avatar, lp) }
+        OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood)
         runCatching { windowManager?.addView(thought, thoughtLp) }
-    }
+        if (OverlayServiceBridge.lastThought.isNotEmpty()) {
+            OverlayServiceBridge.updateThoughtText(OverlayServiceBridge.lastThought)
+        }
     }
 
     private fun removeExistingOverlays() {
-        val wm = runCatching { getSystemService(WINDOW_SERVICE) as? android.view.WindowManager }.getOrNull() ?: windowManager
+        val wm = runCatching { getSystemService(WINDOW_SERVICE) as? WindowManager }.getOrNull() ?: windowManager
         rootView?.let { v -> runCatching { wm?.removeViewImmediate(v) }.onFailure { runCatching { wm?.removeView(v) } } }
         thoughtView?.let { v -> runCatching { wm?.removeViewImmediate(v) }.onFailure { runCatching { wm?.removeView(v) } } }
         rootView = null
@@ -137,7 +143,7 @@ class OverlayService : Service() {
         OverlayServiceBridge.avatarView = null
     }
 
-    override fun onDestroy()) {
+    override fun onDestroy() {
         OverlayServiceBridge.attach(null)
         OverlayServiceBridge.avatarView = null
         rootView?.let { runCatching { windowManager?.removeView(it) } }
@@ -156,11 +162,12 @@ class OverlayService : Service() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }
+
 object OverlayServiceBridge {
-    private fun collectImageViews(v: android.view.View?, out: MutableList<android.widget.ImageView>) {
+    private fun collectImageViews(v: View?, out: MutableList<ImageView>) {
         if (v == null) return
-        if (v is android.widget.ImageView) out.add(v)
-        if (v is android.view.ViewGroup) {
+        if (v is ImageView) out.add(v)
+        if (v is ViewGroup) {
             for (i in 0 until v.childCount) collectImageViews(v.getChildAt(i), out)
         }
     }
@@ -169,43 +176,50 @@ object OverlayServiceBridge {
     internal var lastThought: String = ""
     internal var avatarView: ImageView? = null
     private var instance: OverlayService? = null
-    fun attach(service: OverlayService?) { instance = service; if (service == null) avatarView = null }
+
+    fun attach(service: OverlayService?) {
+        instance = service
+        if (service == null) avatarView = null
+    }
+
     fun updateMood(mood: String) {
         val key = mood.trim().lowercase().removeSuffix(".png").ifEmpty { "happy" }
         lastMood = key
         val svc = instance ?: return
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            val targets = mutableListOf<android.widget.ImageView>()
+        Handler(Looper.getMainLooper()).post {
+            val targets = mutableListOf<ImageView>()
             avatarView?.let { targets.add(it) }
             collectImageViews(svc.rootView, targets)
             val uniqueTargets = targets.distinct()
             if (uniqueTargets.isEmpty()) {
-                android.util.Log.w("KomiBridge", "updateMood($key): no ImageView targets")
+                Log.w("KomiBridge", "updateMood($key): no ImageView targets")
                 return@post
             }
             val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "idle.png", "happy.png")
             for (name in candidates) {
                 val bmp = runCatching {
-                    svc.assets.open(name).use { android.graphics.BitmapFactory.decodeStream(it) }
+                    svc.assets.open(name).use { BitmapFactory.decodeStream(it) }
                 }.getOrNull()
                 if (bmp != null) {
                     uniqueTargets.forEach { iv ->
                         iv.setImageBitmap(bmp)
                         iv.invalidate()
                     }
-                    android.util.Log.d("KomiBridge", "updateMood -> $name on ${uniqueTargets.size} view(s)")
+                    Log.d("KomiBridge", "updateMood -> $name on ${uniqueTargets.size} view(s)")
                     return@post
                 }
             }
-            android.util.Log.w("KomiBridge", "updateMood: no asset for mood=$key")
+            Log.w("KomiBridge", "updateMood: no asset for mood=$key")
         }
     }
+
     fun updateThoughtText(text: String) {
         lastThought = text
         val svc = instance ?: return
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
+        Handler(Looper.getMainLooper()).post {
             val tv = svc.thoughtTextView ?: return@post
             tv.text = text
             tv.invalidate()
         }
     }
+}
