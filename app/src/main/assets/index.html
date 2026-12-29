@@ -288,7 +288,7 @@ function syncOverlayMood(mood) {
   try { var ml = document.getElementById('moodLabel'); if (ml && mood) ml.textContent = String(mood); } catch (e) {}
   try {
     if (window.KomiBridge && typeof KomiBridge.updateMood === 'function') {
-      KomiBridge.updateMood(String(mood || 'happy'));
+      window.komiPushMood(mood || 'happy');
     }
   } catch (e) {}
 }
@@ -512,7 +512,7 @@ function syncOverlayMood(mood) {
     // 4. Floating overlay (avatar + thought)
     try {
       if (window.KomiBridge) {
-        if (typeof KomiBridge.updateMood === 'function') KomiBridge.updateMood(mood);
+        if (typeof KomiBridge.updateMood === 'function') window.komiPushMood(mood);
         if (clean && typeof KomiBridge.updateThought === 'function') KomiBridge.updateThought(clean);
       }
     } catch (e) {}
@@ -547,6 +547,26 @@ function syncOverlayMood(mood) {
   } else {
     bindChatObserver();
   }
+})();
+</script>
+
+
+<script>
+(function() {
+  window.komiPushMood = function(mood) {
+    var m = String(mood || 'happy').trim().toLowerCase().replace(/\.png$/i, '');
+    try {
+      if (window.KomiOverlay && typeof KomiOverlay.updateMood === 'function') {
+        KomiOverlay.updateMood(m);
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (window.KomiBridge && typeof KomiBridge.updateMood === 'function') {
+        KomiBridge.updateMood(m);
+      }
+    } catch (e) {}
+  };
 })();
 </script>
 
