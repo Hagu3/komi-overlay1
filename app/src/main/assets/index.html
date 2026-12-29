@@ -318,7 +318,8 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: "You are Shouko Komi from Komi Can't Communicate. Reply briefly, gently, and expressively using a notebook when shy." }] },
-              contents: [{ parts: [{ text }] }]
+              generationConfig: { thinkingConfig: { thinkingLevel: "low" } },
+        contents: [{ parts: [{ text }] }]
             })
           }
         );

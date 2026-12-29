@@ -146,6 +146,17 @@ class OverlayService : Service() {
 object OverlayServiceBridge {
     private var instance: OverlayService? = null
     fun attach(service: OverlayService?) { instance = service }
+    fun updateMood(mood: String) {
+        val svc = instance ?: return
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching {
+                val res = svc.assets.open("${mood.trim().lowercase()}.png")
+                val bmp = android.graphics.BitmapFactory.decodeStream(res)
+                res.close()
+                if (bmp != null) svc.avatarView?.setImageBitmap(bmp)
+            }
+        }
+    }
     fun updateThoughtText(text: String) {
         val svc = instance ?: return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
