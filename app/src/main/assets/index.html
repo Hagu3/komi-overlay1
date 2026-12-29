@@ -342,11 +342,13 @@ function syncOverlayMood(mood) {
 
     async function sendToKomi(text) {
       addMsg(text, "user");
+  komiPushHistory("user", text);
       const key = (localStorage.getItem("komi_gemini_key") || "").trim();
       if (!key) {
         const reply = "*holds up notebook* Paste a Gemini API key in Settings first.";
         speech.textContent = reply; window.komiSyncAll(reply, null);
         addMsg(reply, "komi");
+  komiPushHistory("model", reply);
         return;
       }
       speech.textContent = "*scribbling in notebook...*"; window.komiSyncAll("*scribbling in notebook...*", null);
@@ -358,7 +360,7 @@ function syncOverlayMood(mood) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: "You are Shouko Komi from Komi Can't Communicate. Reply briefly, gently, and expressively using a notebook when shy." }] },
-              contents: [{ parts: [{ text }] }]
+              contents: komiBuildContents(text)
             })
           }
         );
