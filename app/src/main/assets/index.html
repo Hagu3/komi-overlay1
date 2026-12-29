@@ -271,6 +271,22 @@
   </div>
 
   <script>
+
+function syncOverlayThought(text) {
+  try {
+    if (window.KomiBridge && typeof KomiBridge.updateThought === 'function') {
+      KomiBridge.updateThought(String(text || ''));
+    }
+  } catch (e) {}
+}
+function syncOverlayMood(mood) {
+  try {
+    if (window.KomiBridge && typeof KomiBridge.updateMood === 'function') {
+      KomiBridge.updateMood(String(mood || 'happy'));
+    }
+  } catch (e) {}
+}
+
     const chatLog = document.getElementById("chatLog");
     const chatForm = document.getElementById("chatForm");
     const chatInput = document.getElementById("chatInput");
@@ -312,14 +328,13 @@
       speech.textContent = "*scribbling in notebook...*";
       try {
         const res = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=" + encodeURIComponent(key),
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(key),
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: "You are Shouko Komi from Komi Can't Communicate. Reply briefly, gently, and expressively using a notebook when shy." }] },
-              generationConfig: { thinkingConfig: { thinkingLevel: "low" } },
-        contents: [{ parts: [{ text }] }]
+              contents: [{ parts: [{ text }] }]
             })
           }
         );
