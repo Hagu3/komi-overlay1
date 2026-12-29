@@ -285,6 +285,7 @@ function syncOverlayThought(text) {
   } catch (e) {}
 }
 function syncOverlayMood(mood) {
+  try { var ml = document.getElementById('moodLabel'); if (ml && mood) ml.textContent = String(mood); } catch (e) {}
   try {
     if (window.KomiBridge && typeof KomiBridge.updateMood === 'function') {
       KomiBridge.updateMood(String(mood || 'happy'));
@@ -518,6 +519,7 @@ function syncOverlayMood(mood) {
       });
     if (moodEl) moodEl.textContent = mood;
 
+    var moodEl = document.getElementById('moodLabel'); if (moodEl) { moodEl.textContent = mood; moodEl.dataset.mood = mood; }
     var avatar = document.getElementById('komi-avatar');
     if (avatar) {
       var targetSrc = './' + mood + '.png';
