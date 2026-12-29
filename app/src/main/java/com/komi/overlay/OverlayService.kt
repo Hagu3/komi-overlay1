@@ -20,12 +20,12 @@ class OverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var rootView: View? = null
     private var thoughtView: View? = null
-    private var thoughtTextView: TextView? = null
+    internal var thoughtTextView: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
-        instance = this
+        OverlayServiceBridge.attach(this)
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
@@ -124,7 +124,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
-        if (instance === this) instance = null
+        OverlayServiceBridge.attach(null)
         rootView?.let { runCatching { windowManager?.removeView(it) } }
         thoughtView?.let { runCatching { windowManager?.removeView(it) } }
         rootView = null
