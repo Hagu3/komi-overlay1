@@ -179,7 +179,7 @@ object OverlayServiceBridge {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             val targets = mutableListOf<android.widget.ImageView>()
             avatarView?.let { targets.add(it) }
-            svc.collectImageViews(svc.rootView, targets)
+            collectImageViews(svc.rootView, targets)
             val uniqueTargets = targets.distinct()
             if (uniqueTargets.isEmpty()) {
                 android.util.Log.w("KomiBridge", "updateMood($key): no ImageView targets")
