@@ -474,5 +474,72 @@ function syncOverlayMood(mood) {
 })();
 </script>
 
+<script>
+(function() {
+  function inferKomiMood(text) {
+    var t = String(text || '').toLowerCase();
+    var patterns = {
+      angry:     /\b(angry|furious|mad|annoyed|irritated|glare|grump)\w*/g,
+      excited:   /\b(excited|yay|thrilled|eager|bounce|sparkl|amazing|awesome)\w*|!{2,}/g,
+      happy:     /\b(happy|glad|joy|smile|smiling|cheerful|delighted|pleased|warm)\w*/g,
+      nervous:   /\b(nervous|panic|trembl|anxious|sweat|jittery|fidget|worried|scared)\w*/g,
+      pout:      /\b(pout|hmph|sulk|huff|grumble|unfair)\w*/g,
+      sad:       /\b(sad|cry|tears|sorry|upset|lonely|hurt|downcast|sigh)\w*/g,
+      shy:       /\b(shy|blush|flushed|timid|bashful|embarrass|hide behind|look away)\w*/g,
+      sleepy:    /\b(sleepy|sleep|yawn|tired|drowsy|nap|exhausted|zzz)\w*/g,
+      surprised: /\b(surpris|wide-eyed|widen|startl|shock|gasp|whoa|huh\?)\w*/g,
+      thinking:  /\b(think|ponder|scribbl|hmm+|wonder|consider|curious|writing|notes?)\w*/g,
+      idle:      /\b(nod|quiet|calm|still|ready|waiting|okay|alright)\w*/g
+    };
+
+    var tag = t.match(/\[\s*mood\s*:\s*([a-z]+)\s*\]/);
+    if (tag && patterns[tag[1]]) return tag[1];
+
+    var bestMood = 'idle';
+    var bestScore = 0;
+
+    Object.keys(patterns).forEach(function(mood) {
+      var hits = (t.match(patterns[mood]) || []).length;
+      if (new RegExp('\\b' + mood + '\\b').test(t)) hits += 2;
+      if (hits > bestScore) {
+        bestScore = hits;
+        bestMood = mood;
+      }
+    });
+
+    return bestMood;
+  }
+
+  window.applyKomiMoodFromReply = function(replyText) {
+    var mood = inferKomiMood(replyText);
+    var moodEl = document.querySelector('.mood, #mood, [data-mood]') ||
+      Array.from(document.querySelectorAll('span, small, div')).find(function(el) {
+        return el.children.length === 0 && /^(happy|nervous|shy|sad|angry|excited|thinking|sleepy|surprised|idle|pout)$/i.test((el.textContent || '').trim());
+      });
+    if (moodEl) moodEl.textContent = mood;
+
+    var avatar = document.getElementById('komi-avatar');
+    if (avatar) {
+      var targetSrc = './' + mood + '.png';
+      if (avatar.getAttribute('src') !== targetSrc) {
+        avatar.setAttribute('src', targetSrc);
+      }
+      avatar.dataset.mood = mood;
+    }
+
+    try {
+      if (window.KomiBridge && typeof KomiBridge.updateMood === 'function') {
+        KomiBridge.updateMood(mood);
+      }
+    } catch (e) {}
+  };
+
+  var origPush = window.pushKomiSync;
+  window.pushKomiSync = function(replyText, moodText) {
+    if (typeof origPush === 'function') origPush(replyText, moodText);
+    window.applyKomiMoodFromReply(replyText);
+  };
+})();
+</script>
 </body>
 </html>
