@@ -125,14 +125,6 @@ class OverlayService : Service() {
         OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood) }
         runCatching { windowManager?.addView(thought, thoughtLp) }
     }
-
-    
-    internal fun collectImageViews(v: android.view.View?, out: MutableList<android.widget.ImageView>) {
-        if (v == null) return
-        if (v is android.widget.ImageView) out.add(v)
-        if (v is android.view.ViewGroup) {
-            for (i in 0 until v.childCount) collectImageViews(v.getChildAt(i), out)
-        }
     }
 
     private fun removeExistingOverlays() {
@@ -167,6 +159,14 @@ class OverlayService : Service() {
 
 
 object OverlayServiceBridge {
+    private fun collectImageViews(v: android.view.View?, out: MutableList<android.widget.ImageView>) {
+        if (v == null) return
+        if (v is android.widget.ImageView) out.add(v)
+        if (v is android.view.ViewGroup) {
+            for (i in 0 until v.childCount) collectImageViews(v.getChildAt(i), out)
+        }
+    }
+
     internal var lastMood: String = "happy"
     internal var lastThought: String = ""
     internal var avatarView: ImageView? = null
