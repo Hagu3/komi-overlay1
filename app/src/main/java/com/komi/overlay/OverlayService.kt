@@ -119,7 +119,8 @@ class OverlayService : Service() {
         rootView = avatar
         thoughtView = thought
         thoughtTextView = thought
-        runCatching { windowManager?.addView(avatar, lp) }
+        runCatching { if (avatar is ImageView && OverlayServiceBridge.avatarView == null) OverlayServiceBridge.avatarView = avatar
+        windowManager?.addView(avatar, lp) }
         runCatching { windowManager?.addView(thought, thoughtLp) }
     }
 
@@ -144,16 +145,18 @@ class OverlayService : Service() {
 
 
 object OverlayServiceBridge {
+    private var avatarView: ImageView? = null
     private var instance: OverlayService? = null
     fun attach(service: OverlayService?) { instance = service }
     fun updateMood(mood: String) {
+        val avatarView = this.avatarView
         val svc = instance ?: return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             runCatching {
                 val res = svc.assets.open("${mood.trim().lowercase()}.png")
                 val bmp = android.graphics.BitmapFactory.decodeStream(res)
                 res.close()
-                if (bmp != null) svc.avatarView?.setImageBitmap(bmp)
+                if (bmp != null) avatarView?.setImageBitmap(bmp)
             }
         }
     }
