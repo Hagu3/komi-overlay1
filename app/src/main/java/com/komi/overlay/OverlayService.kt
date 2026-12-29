@@ -156,7 +156,7 @@ object OverlayServiceBridge {
         val key = mood.trim().lowercase().removeSuffix(".png")
         lastMood = key
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            val view = avatarView ?: return@post
+            val view = avatarView ?: run { android.util.Log.w("KomiBridge", "updateMood($key): avatarView is null"); return@post }
             val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "happy.png")
             for (name in candidates) {
                 val bmp = runCatching {
