@@ -139,7 +139,7 @@ class MainActivity : AppCompatActivity() {
     inner class KomiBridge {
         @JavascriptInterface
         fun updateThought(text: String) {
-            OverlayService.updateThoughtText(text)
+            OverlayServiceBridge.updateThoughtText(text)
         }
 
         @JavascriptInterface

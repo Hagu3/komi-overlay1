@@ -20,10 +20,12 @@ class OverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var rootView: View? = null
     private var thoughtView: View? = null
+    private var thoughtTextView: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
+        instance = this
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
@@ -116,15 +118,18 @@ class OverlayService : Service() {
 
         rootView = avatar
         thoughtView = thought
+        thoughtTextView = thought
         runCatching { windowManager?.addView(avatar, lp) }
         runCatching { windowManager?.addView(thought, thoughtLp) }
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         rootView?.let { runCatching { windowManager?.removeView(it) } }
         thoughtView?.let { runCatching { windowManager?.removeView(it) } }
         rootView = null
         thoughtView = null
+        thoughtTextView = null
         windowManager = null
         super.onDestroy()
     }
@@ -135,4 +140,16 @@ class OverlayService : Service() {
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+}
+
+
+object OverlayServiceBridge {
+    private var instance: OverlayService? = null
+    fun attach(service: OverlayService?) { instance = service }
+    fun updateThoughtText(text: String) {
+        val svc = instance ?: return
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            svc.thoughtTextView?.text = text
+        }
+    }
 }
