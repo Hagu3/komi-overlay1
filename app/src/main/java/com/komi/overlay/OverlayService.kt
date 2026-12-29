@@ -135,17 +135,17 @@ class OverlayService : Service() {
         }
     }
 
-    
     private fun removeExistingOverlays() {
-        rootView?.let { runCatching { windowManager?.removeViewImmediate(it) }.onFailure { runCatching { windowManager?.removeView(it) } } }
-        thoughtView?.let { runCatching { windowManager?.removeViewImmediate(it) }.onFailure { runCatching { windowManager?.removeView(it) } } }
+        val wm = runCatching { getSystemService(WINDOW_SERVICE) as? android.view.WindowManager }.getOrNull() ?: windowManager
+        rootView?.let { v -> runCatching { wm?.removeViewImmediate(v) }.onFailure { runCatching { wm?.removeView(v) } } }
+        thoughtView?.let { v -> runCatching { wm?.removeViewImmediate(v) }.onFailure { runCatching { wm?.removeView(v) } } }
         rootView = null
         thoughtView = null
         thoughtTextView = null
         OverlayServiceBridge.avatarView = null
     }
 
-    override fun onDestroy() {
+    override fun onDestroy()) {
         OverlayServiceBridge.attach(null)
         OverlayServiceBridge.avatarView = null
         rootView?.let { runCatching { windowManager?.removeView(it) } }
@@ -182,7 +182,7 @@ object OverlayServiceBridge {
             svc.collectImageViews(svc.rootView, targets)
             val uniqueTargets = targets.distinct()
             if (uniqueTargets.isEmpty()) {
-                android.util.Log.w("KomiBridge", "Step1 updateMood($key): no ImageView targets")
+                android.util.Log.w("KomiBridge", "updateMood($key): no ImageView targets")
                 return@post
             }
             val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "idle.png", "happy.png")
@@ -195,11 +195,11 @@ object OverlayServiceBridge {
                         iv.setImageBitmap(bmp)
                         iv.invalidate()
                     }
-                    android.util.Log.d("KomiBridge", "Step1 updateMood -> $name (${uniqueTargets.size} view(s))")
+                    android.util.Log.d("KomiBridge", "updateMood -> $name on ${uniqueTargets.size} view(s)")
                     return@post
                 }
             }
-            android.util.Log.w("KomiBridge", "Step1 updateMood: missing asset for $key")
+            android.util.Log.w("KomiBridge", "updateMood: no asset for mood=$key")
         }
     }
     fun updateThoughtText(text: String) {
