@@ -221,7 +221,7 @@
   display: -webkit-box !important;
   -webkit-box-orient: vertical !important;
   -webkit-line-clamp: 3 !important;
-  max-height: 4.6em !important;
+  max-height: 4.5em !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
   white-space: normal !important;
@@ -234,7 +234,6 @@
   overflow-y: auto !important;
 }
 </style>
-
 </head>
 <body>
   <div class="wrap">
@@ -297,7 +296,6 @@ function syncOverlayThought(text) {
     const models = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash"];
   const sysPrompt = "You are Shouko Komi from Komi Can't Communicate. Stay in character with gentle notebook stage directions, and give clear, complete, practical answers.";
   const gemKey = (key || "").trim();
-
   let lastErr = "network error";
   let gotReply = null;
 
@@ -339,7 +337,7 @@ function syncOverlayThought(text) {
 
   const reply = gotReply || `*looks worried* Could not reach Gemini right now (${lastErr}).`;
   speech.textContent = reply;
-  window.komiSyncAll(reply, null);
+  if (typeof window.komiSyncAll === "function") window.komiSyncAll(reply, null);
   addMsg(reply, "komi"); catch (e) {
         const detail = (e?.name === "AbortError" ? "Request timed out after 20s" : String(e?.message || e || "network error")).slice(0, 120);
           const reply = `*looks worried* Could not reach Gemini right now (${detail}).`;
@@ -617,9 +615,9 @@ function syncOverlayThought(text) {
     try {
       if (window.KomiOverlay) {
         if (typeof window.KomiOverlay.updateThoughtText === 'function') {
-          window.KomiOverlay.updateThoughtText(cleaned);
+          window.KomiOverlay.updateThought(cleaned);
         } else if (typeof window.KomiOverlay.updateThought === 'function') {
-          window.KomiOverlay.updateThoughtText(cleaned);
+          window.KomiOverlay.updateThought(cleaned);
         }
       }
     } catch (e) {}
