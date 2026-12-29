@@ -442,5 +442,37 @@ function syncOverlayMood(mood) {
     renderFloat();
     syncChatState();
   </script>
+
+<script>
+(function() {
+  function pushSpeechToOverlay() {
+    var el = document.getElementById('speech');
+    if (!el) return;
+    var txt = (el.textContent || '').trim();
+    if (!txt) return;
+    try {
+      if (window.KomiBridge && typeof KomiBridge.updateThought === 'function') {
+        KomiBridge.updateThought(txt);
+      }
+    } catch (e) {}
+  }
+  function attachSpeechObserver() {
+    var el = document.getElementById('speech');
+    if (!el) return;
+    pushSpeechToOverlay();
+    new MutationObserver(pushSpeechToOverlay).observe(el, {
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attachSpeechObserver);
+  } else {
+    attachSpeechObserver();
+  }
+})();
+</script>
+
 </body>
 </html>
