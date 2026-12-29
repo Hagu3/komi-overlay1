@@ -138,6 +138,11 @@ class MainActivity : AppCompatActivity() {
 
     inner class KomiBridge {
         @JavascriptInterface
+        fun updateThought(text: String) {
+            OverlayService.updateThoughtText(text)
+        }
+
+        @JavascriptInterface
         fun setFloat(enabled: Boolean): String {
             setFloatEnabled(enabled)
             return if (enabled) "ON" else "OFF"
