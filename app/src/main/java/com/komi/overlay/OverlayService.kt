@@ -211,4 +211,3 @@ object OverlayServiceBridge {
             tv.invalidate()
         }
     }
-}
