@@ -126,6 +126,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         OverlayServiceBridge.attach(null)
+        OverlayServiceBridge.avatarView = null
         rootView?.let { runCatching { windowManager?.removeView(it) } }
         thoughtView?.let { runCatching { windowManager?.removeView(it) } }
         rootView = null
@@ -163,6 +164,7 @@ object OverlayServiceBridge {
                 }.getOrNull()
                 if (bmp != null) {
                     view.setImageBitmap(bmp)
+                    view.invalidate()
                     android.util.Log.d("KomiBridge", "updateMood -> $name")
                     return@post
                 }
@@ -174,7 +176,9 @@ object OverlayServiceBridge {
         lastThought = text
         val svc = instance ?: return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            svc.thoughtTextView?.text = text
+            val tv = svc.thoughtTextView ?: return@post
+            tv.text = text
+            tv.invalidate()
         }
     }
 }
