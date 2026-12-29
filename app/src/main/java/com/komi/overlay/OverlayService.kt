@@ -126,8 +126,8 @@ class OverlayService : Service() {
         thoughtTextView = thought
         OverlayServiceBridge.avatarView = avatar
         runCatching { windowManager?.addView(avatar, lp) }
-        OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood)
         runCatching { windowManager?.addView(thought, thoughtLp) }
+        OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood)
         if (OverlayServiceBridge.lastThought.isNotEmpty()) {
             OverlayServiceBridge.updateThoughtText(OverlayServiceBridge.lastThought)
         }
@@ -202,8 +202,11 @@ object OverlayServiceBridge {
                 }.getOrNull()
                 if (bmp != null) {
                     uniqueTargets.forEach { iv ->
-                        iv.setImageBitmap(bmp)
-                        iv.invalidate()
+                        if (iv.tag != name) {
+                            iv.tag = name
+                            iv.setImageBitmap(bmp)
+                            iv.invalidate()
+                        }
                     }
                     Log.d("KomiBridge", "updateMood -> $name on ${uniqueTargets.size} view(s)")
                     return@post
