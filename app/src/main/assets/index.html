@@ -327,11 +327,11 @@ function syncOverlayMood(mood) {
       const key = (localStorage.getItem("komi_gemini_key") || "").trim();
       if (!key) {
         const reply = "*holds up notebook* Paste a Gemini API key in Settings first.";
-        speech.textContent = reply; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync(reply, null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll(reply, null); }
+        speech.textContent = reply; window.komiSyncAll(reply, null);
         addMsg(reply, "komi");
         return;
       }
-      speech.textContent = "*scribbling in notebook...*"; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync("*scribbling in notebook...*", null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll("*scribbling in notebook...*", null); }
+      speech.textContent = "*scribbling in notebook...*"; window.komiSyncAll("*scribbling in notebook...*", null);
       try {
         const res = await fetch(
           "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(key),
@@ -346,11 +346,11 @@ function syncOverlayMood(mood) {
         );
         const data = await res.json();
         const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "*nods quietly*";
-        speech.textContent = reply; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync(reply, null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll(reply, null); }
+        speech.textContent = reply; window.komiSyncAll(reply, null);
         addMsg(reply, "komi");
       } catch (e) {
         const reply = "*looks worried* Could not reach Gemini right now.";
-        speech.textContent = reply; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync(reply, null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll(reply, null); }
+        speech.textContent = reply; window.komiSyncAll(reply, null);
         addMsg(reply, "komi");
       }
     }
@@ -389,7 +389,7 @@ function syncOverlayMood(mood) {
 
     document.getElementById("saveKeyBtn").addEventListener("click", () => {
       localStorage.setItem("komi_gemini_key", apiKeyInput.value.trim());
-      speech.textContent = "*smiles* API key saved."; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync("*smiles* API key saved.", null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll("*smiles* API key saved.", null); }
+      speech.textContent = "*smiles* API key saved."; window.komiSyncAll("*smiles* API key saved.", null);
       backdrop.classList.remove("open");
     });
 
@@ -413,7 +413,7 @@ function syncOverlayMood(mood) {
       } catch (err) {
         status = label + " failed: " + err.message;
       }
-      speech.textContent = "*holds up notebook* " + status; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync("*holds up notebook* " + status, null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll("*holds up notebook* " + status, null); }
+      speech.textContent = "*holds up notebook* " + status; window.komiSyncAll("*holds up notebook* " + status, null);
       addMsg(status, "komi");
     }
 
@@ -435,7 +435,7 @@ function syncOverlayMood(mood) {
 
     document.getElementById("clearChatBtn").addEventListener("click", () => {
       chatLog.innerHTML = "";
-      speech.textContent = "*holds up notebook* Ready when you are."; if (typeof window.pushKomiSync === 'function') { window.pushKomiSync("*holds up notebook* Ready when you are.", null); } else if (typeof window.syncKomiAll === 'function') { window.syncKomiAll("*holds up notebook* Ready when you are.", null); }
+      speech.textContent = "*holds up notebook* Ready when you are."; window.komiSyncAll("*holds up notebook* Ready when you are.", null);
       syncChatState();
       backdrop.classList.remove("open");
     });
@@ -444,41 +444,16 @@ function syncOverlayMood(mood) {
     syncChatState();
   </script>
 
-<script>
-(function() {
-  function pushSpeechToOverlay() {
-    var el = document.getElementById('speech');
-    if (!el) return;
-    var txt = (el.textContent || '').trim();
-    if (!txt) return;
-    try {
-      if (window.KomiBridge && typeof KomiBridge.updateThought === 'function') {
-        KomiBridge.updateThought(txt);
-      }
-    } catch (e) {}
-  }
-  function attachSpeechObserver() {
-    var el = document.getElementById('speech');
-    if (!el) return;
-    pushSpeechToOverlay();
-    new MutationObserver(pushSpeechToOverlay).observe(el, {
-      childList: true,
-      characterData: true,
-      subtree: true
-    });
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', attachSpeechObserver);
-  } else {
-    attachSpeechObserver();
-  }
-})();
-</script>
 
 <script>
 (function() {
-  function inferKomiMood(text) {
+  var MOODS = ['angry','excited','happy','idle','nervous','pout','sad','shy','sleepy','surprised','thinking'];
+
+  function inferMood(text) {
     var t = String(text || '').toLowerCase();
+    var tag = t.match(/\[\s*mood\s*:\s*([a-z]+)\s*\]/);
+    if (tag && MOODS.indexOf(tag[1]) !== -1) return tag[1];
+
     var patterns = {
       angry:     /\b(angry|furious|mad|annoyed|irritated|glare|grump)\w*/g,
       excited:   /\b(excited|yay|thrilled|eager|bounce|sparkl|amazing|awesome)\w*|!{2,}/g,
@@ -493,124 +468,84 @@ function syncOverlayMood(mood) {
       idle:      /\b(nod|quiet|calm|still|ready|waiting|okay|alright)\w*/g
     };
 
-    var tag = t.match(/\[\s*mood\s*:\s*([a-z]+)\s*\]/);
-    if (tag && patterns[tag[1]]) return tag[1];
-
     var bestMood = 'idle';
     var bestScore = 0;
-
-    Object.keys(patterns).forEach(function(mood) {
+    MOODS.forEach(function(mood) {
       var hits = (t.match(patterns[mood]) || []).length;
       if (new RegExp('\\b' + mood + '\\b').test(t)) hits += 2;
-      if (hits > bestScore) {
-        bestScore = hits;
-        bestMood = mood;
-      }
+      if (hits > bestScore) { bestScore = hits; bestMood = mood; }
     });
-
     return bestMood;
   }
 
-  window.applyKomiMoodFromReply = function(replyText) {
-    var mood = inferKomiMood(replyText);
-    var moodEl = document.querySelector('.mood, #mood, [data-mood]') ||
-      Array.from(document.querySelectorAll('span, small, div')).find(function(el) {
-        return el.children.length === 0 && /^(happy|nervous|shy|sad|angry|excited|thinking|sleepy|surprised|idle|pout)$/i.test((el.textContent || '').trim());
-      });
-    if (moodEl) moodEl.textContent = mood;
+  function cleanText(raw) {
+    return String(raw || '').replace(/\s+/g, ' ').trim();
+  }
 
-    var moodEl = document.getElementById('moodLabel'); if (moodEl) { moodEl.textContent = mood; moodEl.dataset.mood = mood; }
-    var avatar = document.getElementById('komi-avatar');
-    if (avatar) {
-      var targetSrc = './' + mood + '.png';
-      if (avatar.getAttribute('src') !== targetSrc) {
-        avatar.setAttribute('src', targetSrc);
-      }
-      avatar.dataset.mood = mood;
+  window.komiSyncAll = function(text, explicitMood) {
+    var clean = cleanText(text);
+    var mood = (explicitMood && MOODS.indexOf(String(explicitMood).toLowerCase()) !== -1)
+      ? String(explicitMood).toLowerCase()
+      : inferMood(clean);
+
+    // 1. In-app header mood label
+    var ml = document.getElementById('moodLabel');
+    if (ml) {
+      ml.textContent = mood;
+      ml.dataset.mood = mood;
     }
 
+    // 2. In-app avatar PNG
+    var av = document.getElementById('komi-avatar');
+    if (av) {
+      var target = './' + mood + '.png';
+      if (av.getAttribute('src') !== target) av.setAttribute('src', target);
+      av.dataset.mood = mood;
+    }
+
+    // 3. In-app thought bubble (#speech)
+    var sp = document.getElementById('speech');
+    if (sp && clean) {
+      sp.textContent = clean;
+    }
+
+    // 4. Floating overlay (avatar + thought)
     try {
-      if (window.KomiBridge && typeof KomiBridge.updateMood === 'function') {
-        KomiBridge.updateMood(mood);
+      if (window.KomiBridge) {
+        if (typeof KomiBridge.updateMood === 'function') KomiBridge.updateMood(mood);
+        if (clean && typeof KomiBridge.updateThought === 'function') KomiBridge.updateThought(clean);
       }
     } catch (e) {}
   };
 
-  var origPush = window.pushKomiSync;
   window.pushKomiSync = function(replyText, moodText) {
-    if (typeof origPush === 'function') origPush(replyText, moodText);
-    window.applyKomiMoodFromReply(replyText);
+    window.komiSyncAll(replyText, moodText);
   };
-})();
-</script>
+  window.applyKomiMoodFromReply = function(replyText) {
+    window.komiSyncAll(replyText, null);
+  };
 
-<script>
-(function() {
-  var lastMood = '';
-  var lastThought = '';
-
-  function pushToFloatingNow() {
-    var ml = document.getElementById('moodLabel');
-    var av = document.getElementById('komi-avatar');
-    var sp = document.getElementById('speech');
-
-    var mood = '';
-    if (ml && ml.textContent) {
-      mood = ml.textContent.trim().toLowerCase();
-    } else if (av && av.getAttribute('src')) {
-      var m = av.getAttribute('src').match(/([a-z]+)\.png/i);
-      if (m) mood = m[1].toLowerCase();
-    }
-
-    if (mood && mood !== lastMood) {
-      lastMood = mood;
-      try {
-        if (window.KomiBridge && typeof KomiBridge.updateMood === 'function') {
-          KomiBridge.updateMood(mood);
-        }
-      } catch (e) {}
-    }
-
-    var thought = sp ? (sp.textContent || '').replace(/\s+/g, ' ').trim() : '';
-    if (thought && thought !== lastThought) {
-      lastThought = thought;
-      try {
-        if (window.KomiBridge && typeof KomiBridge.updateThought === 'function') {
-          KomiBridge.updateThought(thought);
-        }
-      } catch (e) {}
-    }
-  }
-
-  function startMirror() {
-    pushToFloatingNow();
-    var obs = new MutationObserver(pushToFloatingNow);
-    ['moodLabel', 'komi-avatar', 'speech'].forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) {
-        obs.observe(el, {
-          attributes: true,
-          attributeFilter: ['src', 'data-mood'],
-          childList: true,
-          characterData: true,
-          subtree: true
-        });
+  // Watch only the latest assistant chat bubble so replies always drive everything
+  function bindChatObserver() {
+    var root = document.getElementById('chatLog') || document.querySelector('.chat-log, #chat, #messages, main') || document.body;
+    var lastReply = '';
+    function scan() {
+      var msgs = root.querySelectorAll('.msg.komi, .msg.bot, .message.assistant, .bot-msg, .chat-bubble.bot');
+      if (!msgs.length) return;
+      var latest = msgs[msgs.length - 1];
+      var txt = cleanText(latest && latest.textContent);
+      if (txt && txt !== lastReply && !txt.includes('Paste a Gemini API key')) {
+        lastReply = txt;
+        window.komiSyncAll(txt, null);
       }
-    });
-    // Also mirror immediately whenever pushKomiSync or applyKomiMoodFromReply runs
-    var origPush = window.pushKomiSync;
-    window.pushKomiSync = function(replyText, moodText) {
-      if (typeof origPush === 'function') origPush(replyText, moodText);
-      var sp = document.getElementById('speech');
-      if (sp && replyText) sp.textContent = String(replyText).replace(/\s+/g, ' ').trim();
-      setTimeout(pushToFloatingNow, 30);
-    };
+    }
+    new MutationObserver(scan).observe(root, { childList: true, subtree: true, characterData: true });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', startMirror);
+    document.addEventListener('DOMContentLoaded', bindChatObserver);
   } else {
-    startMirror();
+    bindChatObserver();
   }
 })();
 </script>
