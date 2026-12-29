@@ -612,5 +612,50 @@ function syncOverlayMood(mood) {
 })();
 </script>
 
+
+<script>
+(function() {
+  function cleanText(t) {
+    return String(t ?? '').replace(/\s+/g, ' ').trim();
+  }
+  function pushThought(t) {
+    const cleaned = cleanText(t);
+    if (!cleaned) return;
+    try {
+      if (window.KomiOverlay) {
+        if (typeof window.KomiOverlay.updateThoughtText === 'function') {
+          window.KomiOverlay.updateThoughtText(cleaned);
+        } else if (typeof window.KomiOverlay.updateThought === 'function') {
+          window.KomiOverlay.updateThought(cleaned);
+        }
+      }
+    } catch (e) {}
+  }
+  window.komiPushThought = pushThought;
+
+  const prevSync = window.komiSyncFromNative;
+  window.komiSyncFromNative = function(mood, thought) {
+    try {
+      if (typeof prevSync === 'function') prevSync(mood, thought);
+      const speechEl = document.getElementById('speech');
+      const cleaned = cleanText(thought);
+      if (speechEl && cleaned && cleanText(speechEl.textContent) !== cleaned) {
+        speechEl.textContent = cleaned;
+      }
+      if (cleaned) pushThought(cleaned);
+    } catch (e) {}
+  };
+
+  const speechEl = document.getElementById('speech');
+  if (speechEl) {
+    pushThought(speechEl.textContent);
+    if (window.MutationObserver) {
+      new MutationObserver(() => pushThought(speechEl.textContent))
+        .observe(speechEl, { childList: true, characterData: true, subtree: true });
+    }
+  }
+})();
+</script>
+
 </body>
 </html>

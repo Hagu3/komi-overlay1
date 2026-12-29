@@ -69,10 +69,10 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    val mood = OverlayServiceBridge.lastMood
-                    val thought = OverlayServiceBridge.lastThought.replace("'", "\\'")
+                    val moodJson = org.json.JSONObject.quote(OverlayServiceBridge.lastMood)
+                    val thoughtJson = org.json.JSONObject.quote(OverlayServiceBridge.lastThought)
                     view.evaluateJavascript(
-                        "if(typeof window.komiSyncFromNative==='function')window.komiSyncFromNative('$mood','$thought');",
+                        "if(typeof window.komiSyncFromNative==='function')window.komiSyncFromNative($moodJson,$thoughtJson);",
                         null
                     )
                 }

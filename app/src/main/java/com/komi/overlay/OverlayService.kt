@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
@@ -68,7 +69,9 @@ class OverlayService : Service() {
             textSize = 11.5f
             setTextColor(Color.parseColor("#E5E7EB"))
             setPadding(dp(10), dp(6), dp(10), dp(6))
-            maxWidth = dp(165)
+            maxWidth = dp(220)
+            maxLines = 4
+            ellipsize = TextUtils.TruncateAt.END
             isClickable = false
             isFocusable = false
             background = GradientDrawable().apply {
@@ -247,12 +250,17 @@ object OverlayServiceBridge {
     }
 
     fun updateThoughtText(text: String) {
-        lastThought = text
+        val cleaned = text.replace(Regex("\\s+"), " ").trim()
+        if (cleaned.isEmpty()) return
+        lastThought = cleaned
         val svc = instance ?: return
         mainHandler.post {
             val tv = svc.thoughtTextView ?: return@post
-            tv.text = text
-            tv.invalidate()
+            if (tv.text?.toString() != cleaned) {
+                tv.text = cleaned
+                tv.requestLayout()
+                tv.invalidate()
+            }
         }
     }
 }
