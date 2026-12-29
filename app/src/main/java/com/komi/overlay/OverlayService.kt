@@ -171,7 +171,7 @@ object OverlayServiceBridge {
             svc.collectImageViews(svc.rootView, targets)
             val uniqueTargets = targets.distinct()
             if (uniqueTargets.isEmpty()) {
-                android.util.Log.w("KomiBridge", "updateMood($key): no ImageView targets")
+                android.util.Log.w("KomiBridge", "Step1 updateMood($key): no ImageView targets")
                 return@post
             }
             val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "idle.png", "happy.png")
@@ -184,11 +184,11 @@ object OverlayServiceBridge {
                         iv.setImageBitmap(bmp)
                         iv.invalidate()
                     }
-                    android.util.Log.d("KomiBridge", "updateMood -> $name on ${uniqueTargets.size} view(s)")
+                    android.util.Log.d("KomiBridge", "Step1 updateMood -> $name (${uniqueTargets.size} view(s))")
                     return@post
                 }
             }
-            android.util.Log.w("KomiBridge", "updateMood: no asset for mood=$key")
+            android.util.Log.w("KomiBridge", "Step1 updateMood: missing asset for $key")
         }
     }
     fun updateThoughtText(text: String) {

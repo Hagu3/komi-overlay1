@@ -551,10 +551,19 @@ function syncOverlayMood(mood) {
 </script>
 
 
+
 <script>
 (function() {
+  var lastMood = '';
   window.komiPushMood = function(mood) {
-    var m = String(mood || 'happy').trim().toLowerCase().replace(/\.png$/i, '');
+    var m = String(mood || 'happy').trim().toLowerCase().replace(/\.png$/i, '') || 'happy';
+    var av = document.getElementById('komi-avatar');
+    if (av) {
+      var target = './' + m + '.png';
+      if (av.getAttribute('src') !== target) av.setAttribute('src', target);
+    }
+    if (m === lastMood) return;
+    lastMood = m;
     try {
       if (window.KomiOverlay && typeof KomiOverlay.updateMood === 'function') {
         KomiOverlay.updateMood(m);
