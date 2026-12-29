@@ -116,6 +116,7 @@ class OverlayService : Service() {
             }
         }
 
+        removeExistingOverlays()
         rootView = avatar
         thoughtView = thought
         thoughtTextView = thought
@@ -132,6 +133,16 @@ class OverlayService : Service() {
         if (v is android.view.ViewGroup) {
             for (i in 0 until v.childCount) collectImageViews(v.getChildAt(i), out)
         }
+    }
+
+    
+    private fun removeExistingOverlays() {
+        rootView?.let { runCatching { windowManager?.removeViewImmediate(it) }.onFailure { runCatching { windowManager?.removeView(it) } } }
+        thoughtView?.let { runCatching { windowManager?.removeViewImmediate(it) }.onFailure { runCatching { windowManager?.removeView(it) } } }
+        rootView = null
+        thoughtView = null
+        thoughtTextView = null
+        OverlayServiceBridge.avatarView = null
     }
 
     override fun onDestroy() {
