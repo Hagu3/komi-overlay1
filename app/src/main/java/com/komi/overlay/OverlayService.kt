@@ -156,7 +156,7 @@ class OverlayService : Service() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }
-
+}
 
 object OverlayServiceBridge {
     private fun collectImageViews(v: android.view.View?, out: MutableList<android.widget.ImageView>) {
