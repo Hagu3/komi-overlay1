@@ -119,7 +119,7 @@ class OverlayService : Service() {
         rootView = avatar
         thoughtView = thought
         thoughtTextView = thought
-        runCatching { if (avatar is ImageView && OverlayServiceBridge.avatarView == null) OverlayServiceBridge.avatarView = avatar
+        runCatching { if (avatar is ImageView) OverlayServiceBridge.avatarView = avatar
         windowManager?.addView(avatar, lp) }
         runCatching { windowManager?.addView(thought, thoughtLp) }
     }
@@ -147,17 +147,24 @@ class OverlayService : Service() {
 object OverlayServiceBridge {
     internal var avatarView: ImageView? = null
     private var instance: OverlayService? = null
-    fun attach(service: OverlayService?) { instance = service }
+    fun attach(service: OverlayService?) { instance = service; if (service == null) avatarView = null }
     fun updateMood(mood: String) {
-        val avatarView = this.avatarView
         val svc = instance ?: return
+        val key = mood.trim().lowercase().removeSuffix(".png")
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            runCatching {
-                val res = svc.assets.open("${mood.trim().lowercase()}.png")
-                val bmp = android.graphics.BitmapFactory.decodeStream(res)
-                res.close()
-                if (bmp != null) avatarView?.setImageBitmap(bmp)
+            val view = avatarView ?: return@post
+            val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "happy.png")
+            for (name in candidates) {
+                val bmp = runCatching {
+                    svc.assets.open(name).use { android.graphics.BitmapFactory.decodeStream(it) }
+                }.getOrNull()
+                if (bmp != null) {
+                    view.setImageBitmap(bmp)
+                    android.util.Log.d("KomiBridge", "updateMood -> $name")
+                    return@post
+                }
             }
+            android.util.Log.w("KomiBridge", "updateMood: no asset for mood=$key")
         }
     }
     fun updateThoughtText(text: String) {
