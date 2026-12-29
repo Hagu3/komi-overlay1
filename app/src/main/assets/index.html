@@ -579,5 +579,38 @@ function syncOverlayMood(mood) {
 })();
 </script>
 
+
+<script>
+(function() {
+  function pushMood(m) {
+    try {
+      const val = String(m || 'idle').trim().toLowerCase().replace(/\.png$/i, '');
+      if (window.KomiOverlay && typeof window.KomiOverlay.updateMood === 'function') {
+        window.KomiOverlay.updateMood(val);
+      }
+    } catch (e) {}
+  }
+  window.komiPushMood = pushMood;
+  window.komiSyncFromNative = function(mood, thought) {
+    try {
+      const el = document.getElementById('moodLabel');
+      if (el && mood) el.textContent = mood;
+      const av = document.getElementById('komi-avatar');
+      if (av && mood && av.dataset) av.dataset.mood = mood;
+      if (thought && typeof window.komiPushThought === 'function') window.komiPushThought(thought);
+    } catch (e) {}
+  };
+  const avatar = document.getElementById('komi-avatar');
+  const moodEl = document.getElementById('moodLabel');
+  if (avatar && window.MutationObserver) {
+    new MutationObserver(() => {
+      const m = (avatar.getAttribute('src') || '').match(/([a-z]+)\.png/i);
+      const label = moodEl ? moodEl.textContent : '';
+      pushMood((m && m[1]) || label || 'idle');
+    }).observe(avatar, { attributes: true, attributeFilter: ['src', 'data-mood'] });
+  }
+})();
+</script>
+
 </body>
 </html>

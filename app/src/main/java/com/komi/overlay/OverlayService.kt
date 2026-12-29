@@ -2,6 +2,7 @@ package com.komi.overlay
 
 import android.app.Service
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -29,7 +30,6 @@ class OverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
-        OverlayServiceBridge.attach(this)
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
@@ -61,12 +61,8 @@ class OverlayService : Service() {
         val avatar = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(56), dp(88))
             scaleType = ImageView.ScaleType.FIT_CENTER
-            runCatching {
-                assets.open("idle.png").use { setImageBitmap(BitmapFactory.decodeStream(it)) }
-            }
         }
 
-        // Separate click-through window for the thought box
         val thought = TextView(this).apply {
             text = "*holds up notebook*"
             textSize = 11.5f
@@ -124,10 +120,12 @@ class OverlayService : Service() {
         rootView = avatar
         thoughtView = thought
         thoughtTextView = thought
-        OverlayServiceBridge.avatarView = avatar
+
         runCatching { windowManager?.addView(avatar, lp) }
         runCatching { windowManager?.addView(thought, thoughtLp) }
-        OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood)
+
+        OverlayServiceBridge.attach(this, avatar)
+        OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood, force = true)
         if (OverlayServiceBridge.lastThought.isNotEmpty()) {
             OverlayServiceBridge.updateThoughtText(OverlayServiceBridge.lastThought)
         }
@@ -144,8 +142,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
-        OverlayServiceBridge.attach(null)
-        OverlayServiceBridge.avatarView = null
+        OverlayServiceBridge.attach(null, null)
         rootView?.let { runCatching { windowManager?.removeView(it) } }
         thoughtView?.let { runCatching { windowManager?.removeView(it) } }
         rootView = null
@@ -164,6 +161,19 @@ class OverlayService : Service() {
 }
 
 object OverlayServiceBridge {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val bitmapCache = HashMap<String, Bitmap>()
+
+    internal var lastMood: String = "idle"
+    internal var lastThought: String = ""
+    internal var avatarView: ImageView? = null
+    private var instance: OverlayService? = null
+
+    fun attach(service: OverlayService?, avatar: ImageView?) {
+        instance = service
+        avatarView = avatar
+    }
+
     private fun collectImageViews(v: View?, out: MutableList<ImageView>) {
         if (v == null) return
         if (v is ImageView) out.add(v)
@@ -172,21 +182,43 @@ object OverlayServiceBridge {
         }
     }
 
-    internal var lastMood: String = "happy"
-    internal var lastThought: String = ""
-    internal var avatarView: ImageView? = null
-    private var instance: OverlayService? = null
-
-    fun attach(service: OverlayService?) {
-        instance = service
-        if (service == null) avatarView = null
+    private fun normalizeMood(raw: String): String {
+        val cleaned = raw.trim().lowercase()
+            .removeSuffix(".png")
+            .removePrefix("komi_")
+            .removePrefix("avatar_")
+        return when (cleaned) {
+            "angry", "excited", "happy", "idle", "nervous", "pout",
+            "sad", "shy", "sleepy", "surprised", "thinking" -> cleaned
+            "worried", "anxious", "scared" -> "nervous"
+            "blush", "embarrassed" -> "shy"
+            "confused", "ponder" -> "thinking"
+            else -> "idle"
+        }
     }
 
-    fun updateMood(mood: String) {
-        val key = mood.trim().lowercase().removeSuffix(".png").ifEmpty { "happy" }
+    private fun loadAssetBitmap(svc: OverlayService, mood: String): Pair<String, Bitmap>? {
+        val candidates = listOf("$mood.png", "komi_$mood.png", "avatar_$mood.png", "idle.png", "happy.png")
+        for (name in candidates) {
+            bitmapCache[name]?.let { return name to it }
+            val bmp = runCatching {
+                svc.assets.open(name).use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+            if (bmp != null) {
+                bitmapCache[name] = bmp
+                return name to bmp
+            }
+        }
+        return null
+    }
+
+    fun updateMood(mood: String, force: Boolean = false) {
+        val key = normalizeMood(mood)
+        val moodChanged = key != lastMood
         lastMood = key
         val svc = instance ?: return
-        Handler(Looper.getMainLooper()).post {
+
+        mainHandler.post {
             val targets = mutableListOf<ImageView>()
             avatarView?.let { targets.add(it) }
             collectImageViews(svc.rootView, targets)
@@ -195,31 +227,29 @@ object OverlayServiceBridge {
                 Log.w("KomiBridge", "updateMood($key): no ImageView targets")
                 return@post
             }
-            val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "idle.png", "happy.png")
-            for (name in candidates) {
-                val bmp = runCatching {
-                    svc.assets.open(name).use { BitmapFactory.decodeStream(it) }
-                }.getOrNull()
-                if (bmp != null) {
-                    uniqueTargets.forEach { iv ->
-                        if (iv.tag != name) {
-                            iv.tag = name
-                            iv.setImageBitmap(bmp)
-                            iv.invalidate()
-                        }
-                    }
-                    Log.d("KomiBridge", "updateMood -> $name on ${uniqueTargets.size} view(s)")
-                    return@post
+            val loaded = loadAssetBitmap(svc, key)
+            if (loaded == null) {
+                Log.w("KomiBridge", "updateMood: no asset for mood=$key")
+                return@post
+            }
+            val (assetName, bmp) = loaded
+            val tagKey = "$key:$assetName"
+            uniqueTargets.forEach { iv ->
+                if (force || moodChanged || iv.tag != tagKey || iv.drawable == null) {
+                    iv.tag = tagKey
+                    iv.setImageBitmap(bmp)
+                    iv.requestLayout()
+                    iv.invalidate()
                 }
             }
-            Log.w("KomiBridge", "updateMood: no asset for mood=$key")
+            Log.d("KomiBridge", "updateMood -> $key ($assetName) on ${uniqueTargets.size} view(s)")
         }
     }
 
     fun updateThoughtText(text: String) {
         lastThought = text
         val svc = instance ?: return
-        Handler(Looper.getMainLooper()).post {
+        mainHandler.post {
             val tv = svc.thoughtTextView ?: return@post
             tv.text = text
             tv.invalidate()

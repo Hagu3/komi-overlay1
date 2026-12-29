@@ -66,6 +66,16 @@ class MainActivity : AppCompatActivity() {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    val mood = OverlayServiceBridge.lastMood
+                    val thought = OverlayServiceBridge.lastThought.replace("'", "\\'")
+                    view.evaluateJavascript(
+                        "if(typeof window.komiSyncFromNative==='function')window.komiSyncFromNative('$mood','$thought');",
+                        null
+                    )
+                }
             }
             loadUrl("https://appassets.androidplatform.net/assets/index.html")
         }
