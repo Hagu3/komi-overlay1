@@ -543,5 +543,77 @@ function syncOverlayMood(mood) {
   };
 })();
 </script>
+
+<script>
+(function() {
+  var lastMood = '';
+  var lastThought = '';
+
+  function pushToFloatingNow() {
+    var ml = document.getElementById('moodLabel');
+    var av = document.getElementById('komi-avatar');
+    var sp = document.getElementById('speech');
+
+    var mood = '';
+    if (ml && ml.textContent) {
+      mood = ml.textContent.trim().toLowerCase();
+    } else if (av && av.getAttribute('src')) {
+      var m = av.getAttribute('src').match(/([a-z]+)\.png/i);
+      if (m) mood = m[1].toLowerCase();
+    }
+
+    if (mood && mood !== lastMood) {
+      lastMood = mood;
+      try {
+        if (window.KomiBridge && typeof KomiBridge.updateMood === 'function') {
+          KomiBridge.updateMood(mood);
+        }
+      } catch (e) {}
+    }
+
+    var thought = sp ? (sp.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    if (thought && thought !== lastThought) {
+      lastThought = thought;
+      try {
+        if (window.KomiBridge && typeof KomiBridge.updateThought === 'function') {
+          KomiBridge.updateThought(thought);
+        }
+      } catch (e) {}
+    }
+  }
+
+  function startMirror() {
+    pushToFloatingNow();
+    var obs = new MutationObserver(pushToFloatingNow);
+    ['moodLabel', 'komi-avatar', 'speech'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) {
+        obs.observe(el, {
+          attributes: true,
+          attributeFilter: ['src', 'data-mood'],
+          childList: true,
+          characterData: true,
+          subtree: true
+        });
+      }
+    });
+    // Also mirror immediately whenever pushKomiSync or applyKomiMoodFromReply runs
+    var origPush = window.pushKomiSync;
+    window.pushKomiSync = function(replyText, moodText) {
+      if (typeof origPush === 'function') origPush(replyText, moodText);
+      var sp = document.getElementById('speech');
+      if (sp && replyText) sp.textContent = String(replyText).replace(/\s+/g, ' ').trim();
+      setTimeout(pushToFloatingNow, 30);
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startMirror);
+  } else {
+    startMirror();
+  }
+})();
+</script>
+
 </body>
 </html>

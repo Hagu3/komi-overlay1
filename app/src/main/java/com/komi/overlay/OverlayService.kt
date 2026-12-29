@@ -145,12 +145,15 @@ class OverlayService : Service() {
 
 
 object OverlayServiceBridge {
+    internal var lastMood: String = "happy"
+    internal var lastThought: String = ""
     internal var avatarView: ImageView? = null
     private var instance: OverlayService? = null
     fun attach(service: OverlayService?) { instance = service; if (service == null) avatarView = null }
     fun updateMood(mood: String) {
         val svc = instance ?: return
         val key = mood.trim().lowercase().removeSuffix(".png")
+        lastMood = key
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             val view = avatarView ?: return@post
             val candidates = listOf("$key.png", "komi_$key.png", "avatar_$key.png", "happy.png")
@@ -168,6 +171,7 @@ object OverlayServiceBridge {
         }
     }
     fun updateThoughtText(text: String) {
+        lastThought = text
         val svc = instance ?: return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             svc.thoughtTextView?.text = text
