@@ -4,6 +4,18 @@ plugins {
 }
 
 android {
+    signingConfigs {
+        getByName("debug") {
+            val ciKeystore = rootProject.file("debug.keystore")
+            if (ciKeystore.exists()) {
+                storeFile = ciKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     namespace = "com.komi.overlay"
     compileSdk = 35
 
