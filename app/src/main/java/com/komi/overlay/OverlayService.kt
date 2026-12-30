@@ -46,8 +46,9 @@ class OverlayService : Service() {
         if (!voiceDestroyed && voiceMode == VoiceMode.AWAKE) {
             voiceMode = VoiceMode.SLEEPING
             OverlayServiceBridge.updateMood("sleepy", force = true)
-            OverlayServiceBridge.updateThoughtText("*yawns and sleeps* Say 'Komi' to wake me.")
-            scheduleWakeListen(250L)
+            OverlayServiceBridge.updateThoughtText("*yawns and sleeps* Tap Komi to talk.")
+            runCatching { wakeRecognizer?.destroy() }
+            wakeRecognizer = null
         }
     }
 
@@ -57,6 +58,15 @@ class OverlayService : Service() {
     }
 
 
+    internal fun wakeOnTap() {
+        if (voiceDestroyed) return
+        voiceMode = VoiceMode.AWAKE
+        OverlayServiceBridge.updateMood("surprised", force = true)
+        OverlayServiceBridge.updateThoughtText("*perks up* Listening...")
+        resetSleepTimer()
+        startWakeRecognizer()
+    }
+
     internal fun pauseVoiceForApp() {
         voiceHandler.removeCallbacksAndMessages(null)
         runCatching { wakeRecognizer?.cancel() }
@@ -65,9 +75,7 @@ class OverlayService : Service() {
     }
 
     internal fun resumeVoiceAfterApp() {
-        if (!voiceDestroyed) {
-            scheduleWakeListen(500L)
-        }
+        // Keep mic off when returning from app unless tapped
     }
 
     private fun scheduleWakeListen(delayMs: Long = 400L) {
@@ -125,7 +133,10 @@ class OverlayService : Service() {
             override fun onResults(results: Bundle?) {
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 handleTranscript(t, true)
-                scheduleWakeListen(250L)
+                voiceMode = VoiceMode.SLEEPING
+                voiceHandler.removeCallbacks(sleepRunnable)
+                runCatching { wakeRecognizer?.destroy() }
+                wakeRecognizer = null
             }
 
             override fun onError(error: Int) {
@@ -135,7 +146,12 @@ class OverlayService : Service() {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 300L
                     else -> 1000L
                 }
-                scheduleWakeListen(backoff)
+                voiceMode = VoiceMode.SLEEPING
+                voiceHandler.removeCallbacks(sleepRunnable)
+                OverlayServiceBridge.updateMood("sleepy", force = true)
+                OverlayServiceBridge.updateThoughtText("*yawns and sleeps* Tap Komi to talk.")
+                runCatching { wakeRecognizer?.destroy() }
+                wakeRecognizer = null
             }
 
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -218,12 +234,17 @@ class OverlayService : Service() {
         var dy = 0f
         var sx = 0
         var sy = 0
+        var moved = false
+        val touchSlop = dp(10)
         avatar.setOnTouchListener { _, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    dx = e.rawX; dy = e.rawY; sx = lp.x; sy = lp.y; true
+                    dx = e.rawX; dy = e.rawY; sx = lp.x; sy = lp.y; moved = false; true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.abs(e.rawX - dx) > touchSlop || kotlin.math.abs(e.rawY - dy) > touchSlop) {
+                        moved = true
+                    }
                     val maxX = (metrics.widthPixels - avatar.width).coerceAtLeast(0)
                     val maxY = (metrics.heightPixels - avatar.height - bottomSafe).coerceAtLeast(topSafe)
                     lp.x = (sx + (e.rawX - dx)).toInt().coerceIn(0, maxX)
@@ -232,6 +253,12 @@ class OverlayService : Service() {
                     thoughtLp.y = lp.y + dp(6)
                     runCatching { windowManager?.updateViewLayout(avatar, lp) }
                     runCatching { windowManager?.updateViewLayout(thought, thoughtLp) }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        wakeOnTap()
+                    }
                     true
                 }
                 else -> false
@@ -249,7 +276,7 @@ class OverlayService : Service() {
         OverlayServiceBridge.attach(this, avatar)
         voiceDestroyed = false
         voiceMode = VoiceMode.SLEEPING
-        scheduleWakeListen(600L)
+        // Mic stays OFF until user taps the floating avatar
         OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood, force = true)
         if (OverlayServiceBridge.lastThought.isNotEmpty()) {
             OverlayServiceBridge.updateThoughtText(OverlayServiceBridge.lastThought)
