@@ -4,7 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.provider.Settings
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -18,6 +23,8 @@ import android.os.BatteryManager
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -35,6 +42,8 @@ import org.json.JSONObject
 class MainActivity : AppCompatActivity() {
     private var webView: WebView? = null
     private var pendingFloat = false
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var isListeningVoice = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -239,6 +248,36 @@ class MainActivity : AppCompatActivity() {
             return result
         }
 
+
+        @JavascriptInterface
+        fun startVoiceInput() {
+            runOnUiThread {
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED
+                ) {
+                    ActivityCompat.requestPermissions(
+                        this@MainActivity,
+                        arrayOf(Manifest.permission.RECORD_AUDIO),
+                        REQ_AUDIO
+                    )
+                    webView?.evaluateJavascript(
+                        "if(typeof window.komiOnVoiceError==='function')window.komiOnVoiceError('Grant microphone permission and tap mic again.');",
+                        null
+                    )
+                    return@runOnUiThread
+                }
+                beginSpeechRecognition()
+            }
+        }
+
+        @JavascriptInterface
+        fun stopVoiceInput() {
+            runOnUiThread {
+                isListeningVoice = false
+                runCatching { speechRecognizer?.stopListening() }
+            }
+        }
+
         @JavascriptInterface
         fun getBattery(): String {
             val result = readBatteryStatus()
@@ -288,7 +327,77 @@ class MainActivity : AppCompatActivity() {
         }.getOrElse { "Battery error: ${it.message}" }
     }
 
+
+    private fun beginSpeechRecognition() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            webView?.evaluateJavascript(
+                "if(typeof window.komiOnVoiceError==='function')window.komiOnVoiceError('Speech recognizer unavailable on this device.');",
+                null
+            )
+            return
+        }
+        speechRecognizer?.destroy()
+        val sr = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer = sr
+        isListeningVoice = true
+
+        sr.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { isListeningVoice = false }
+            override fun onPartialResults(partialResults: Bundle?) {
+                val text = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull().orEmpty()
+                if (text.isNotBlank()) {
+                    val q = JSONObject.quote(text)
+                    webView?.evaluateJavascript(
+                        "if(typeof window.komiOnVoiceResult==='function')window.komiOnVoiceResult($q, false);",
+                        null
+                    )
+                }
+            }
+            override fun onResults(results: Bundle?) {
+                isListeningVoice = false
+                val text = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull().orEmpty()
+                val q = JSONObject.quote(text)
+                webView?.evaluateJavascript(
+                    "if(typeof window.komiOnVoiceResult==='function')window.komiOnVoiceResult($q, true);",
+                    null
+                )
+            }
+            override fun onError(error: Int) {
+                isListeningVoice = false
+                val q = JSONObject.quote("Voice error code: $error")
+                webView?.evaluateJavascript(
+                    "if(typeof window.komiOnVoiceError==='function')window.komiOnVoiceError($q);",
+                    null
+                )
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        sr.startListening(intent)
+    }
+
+    override fun onDestroy() {
+        isListeningVoice = false
+        runCatching { speechRecognizer?.destroy() }
+        speechRecognizer = null
+        super.onDestroy()
+    }
+
     companion object {
         private const val REQ_OVERLAY = 4091
+        private const val REQ_AUDIO = 4092
     }
 }

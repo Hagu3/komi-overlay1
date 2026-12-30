@@ -462,6 +462,7 @@
 
     <form id="chatForm" class="composer">
       <input id="chatInput" type="text" placeholder="Ask Komi" autocomplete="off" />
+      <button id="micBtn" class="send-btn" type="button" aria-label="Voice input" style="background:#1f2937;border:1px solid #374151;">&#127908;</button>
       <button class="send-btn" type="submit" aria-label="Send">&#8593;</button>
     </form>
   </div>
@@ -1255,5 +1256,47 @@ function syncOverlayMood(mood) {
 })();
 </script>
 
+<script>
+(function () {
+  const micBtn = document.getElementById("micBtn");
+  const inputEl = document.getElementById("chatInput");
+  if (!micBtn || !inputEl) return;
+  let listening = false;
+  function setListening(on) {
+    listening = on;
+    micBtn.style.background = on ? "#dc2626" : "#1f2937";
+  }
+  micBtn.addEventListener("click", () => {
+    if (!window.KomiOverlay || typeof window.KomiOverlay.startVoiceInput !== "function") {
+      if (typeof window.komiSyncAll === "function") {
+        window.komiSyncAll("*holds up notebook* Voice bridge unavailable.", "nervous");
+      }
+      return;
+    }
+    if (listening) {
+      if (typeof window.KomiOverlay.stopVoiceInput === "function") window.KomiOverlay.stopVoiceInput();
+      setListening(false);
+    } else {
+      setListening(true);
+      window.KomiOverlay.startVoiceInput();
+    }
+  });
+  window.komiOnVoiceResult = function (text, isFinal) {
+    if (text) inputEl.value = text;
+    if (isFinal) {
+      setListening(false);
+      if (text && text.trim() && typeof sendToKomi === "function") {
+        sendToKomi(text.trim());
+      }
+    }
+  };
+  window.komiOnVoiceError = function (msg) {
+    setListening(false);
+    if (typeof window.komiSyncAll === "function") {
+      window.komiSyncAll("*looks worried* " + (msg || "Voice input failed."), "nervous");
+    }
+  };
+})();
+</script>
 </body>
 </html>

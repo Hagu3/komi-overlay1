@@ -10,7 +10,13 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
 import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
@@ -21,6 +27,7 @@ import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 
 class OverlayService : Service() {
     private var windowManager: WindowManager? = null
@@ -29,6 +36,104 @@ class OverlayService : Service() {
     internal var thoughtTextView: TextView? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private enum class VoiceMode { SLEEPING, AWAKE }
+    private var voiceMode = VoiceMode.SLEEPING
+    private var wakeRecognizer: SpeechRecognizer? = null
+    private var voiceDestroyed = false
+    private val voiceHandler = Handler(Looper.getMainLooper())
+    private val sleepRunnable = Runnable {
+        if (!voiceDestroyed && voiceMode == VoiceMode.AWAKE) {
+            voiceMode = VoiceMode.SLEEPING
+            OverlayServiceBridge.updateMood("sleepy", force = true)
+            OverlayServiceBridge.updateThoughtText("*yawns and sleeps* Say 'Komi' to wake me.")
+            scheduleWakeListen(250L)
+        }
+    }
+
+    private fun resetSleepTimer() {
+        voiceHandler.removeCallbacks(sleepRunnable)
+        voiceHandler.postDelayed(sleepRunnable, 5000L)
+    }
+
+    private fun scheduleWakeListen(delayMs: Long = 400L) {
+        voiceHandler.removeCallbacksAndMessages(null)
+        if (voiceMode == VoiceMode.AWAKE) resetSleepTimer()
+        voiceHandler.postDelayed({ startWakeRecognizer() }, delayMs)
+    }
+
+    private fun startWakeRecognizer() {
+        if (voiceDestroyed) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            OverlayServiceBridge.updateThoughtText("*holds up notebook* Mic permission needed for 'Komi'.")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+
+        runCatching { wakeRecognizer?.destroy() }
+        val sr = SpeechRecognizer.createSpeechRecognizer(this)
+        wakeRecognizer = sr
+
+        sr.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {
+                if (voiceMode == VoiceMode.AWAKE) resetSleepTimer()
+            }
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+
+            private fun handleTranscript(raw: String, isFinal: Boolean) {
+                val text = raw.trim()
+                if (text.isEmpty()) return
+                val lower = text.lowercase()
+                if (voiceMode == VoiceMode.SLEEPING) {
+                    if (Regex("\bkomi\b").containsMatchIn(lower)) {
+                        voiceMode = VoiceMode.AWAKE
+                        OverlayServiceBridge.updateMood("surprised", force = true)
+                        OverlayServiceBridge.updateThoughtText("*perks up* Yes? Listening...")
+                        resetSleepTimer()
+                    }
+                } else {
+                    resetSleepTimer()
+                    OverlayServiceBridge.updateMood("thinking", force = false)
+                    OverlayServiceBridge.updateThoughtText(if (isFinal) text else "Listening: $text")
+                }
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                val t = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                handleTranscript(t, false)
+            }
+
+            override fun onResults(results: Bundle?) {
+                val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                handleTranscript(t, true)
+                scheduleWakeListen(250L)
+            }
+
+            override fun onError(error: Int) {
+                if (voiceDestroyed) return
+                val backoff = when (error) {
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1200L
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 300L
+                    else -> 1000L
+                }
+                scheduleWakeListen(backoff)
+            }
+
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        runCatching { sr.startListening(intent) }.onFailure { scheduleWakeListen(1500L) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -128,6 +233,9 @@ class OverlayService : Service() {
         runCatching { windowManager?.addView(thought, thoughtLp) }
 
         OverlayServiceBridge.attach(this, avatar)
+        voiceDestroyed = false
+        voiceMode = VoiceMode.SLEEPING
+        scheduleWakeListen(600L)
         OverlayServiceBridge.updateMood(OverlayServiceBridge.lastMood, force = true)
         if (OverlayServiceBridge.lastThought.isNotEmpty()) {
             OverlayServiceBridge.updateThoughtText(OverlayServiceBridge.lastThought)
@@ -145,6 +253,10 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        voiceDestroyed = true
+        voiceHandler.removeCallbacksAndMessages(null)
+        runCatching { wakeRecognizer?.destroy() }
+        wakeRecognizer = null
         OverlayServiceBridge.attach(null, null)
         rootView?.let { runCatching { windowManager?.removeView(it) } }
         thoughtView?.let { runCatching { windowManager?.removeView(it) } }
