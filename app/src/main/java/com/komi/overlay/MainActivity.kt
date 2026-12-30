@@ -100,6 +100,16 @@ class MainActivity : AppCompatActivity() {
         container.addView(wv)
         setContentView(container)
         webView = wv
+        OverlayServiceBridge.onVoiceTranscript = { text, isFinal ->
+            runOnUiThread {
+                val q = JSONObject.quote(text)
+                val fin = if (isFinal) "true" else "false"
+                webView?.evaluateJavascript(
+                    "if(typeof window.komiOnVoiceResult==='function'){window.komiOnVoiceResult($q,$fin);}else if(typeof sendToKomi==='function'&&$fin){sendToKomi($q);}",
+                    null
+                )
+            }
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())

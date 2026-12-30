@@ -1282,11 +1282,13 @@ function syncOverlayMood(mood) {
     }
   });
   window.komiOnVoiceResult = function (text, isFinal) {
-    if (text) inputEl.value = text;
+    const clean = String(text || "").trim();
+    if (clean) inputEl.value = clean;
     if (isFinal) {
       setListening(false);
-      if (text && text.trim() && typeof sendToKomi === "function") {
-        sendToKomi(text.trim());
+      if (clean && typeof sendToKomi === "function") {
+        inputEl.value = "";
+        sendToKomi(clean);
       }
     }
   };

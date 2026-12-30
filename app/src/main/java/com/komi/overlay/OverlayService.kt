@@ -133,6 +133,10 @@ class OverlayService : Service() {
             override fun onResults(results: Bundle?) {
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 handleTranscript(t, true)
+                if (t.isNotBlank()) {
+                    val clean = t.replace(Regex("^\s*komi[,:\s-]*", RegexOption.IGNORE_CASE), "").trim().ifEmpty { t.trim() }
+                    voiceHandler.post { OverlayServiceBridge.onVoiceTranscript?.invoke(clean, true) }
+                }
                 voiceMode = VoiceMode.SLEEPING
                 voiceHandler.removeCallbacks(sleepRunnable)
                 runCatching { wakeRecognizer?.destroy() }
@@ -323,6 +327,7 @@ object OverlayServiceBridge {
     internal var lastMood: String = "idle"
     internal var lastThought: String = ""
     internal var avatarView: ImageView? = null
+    internal var onVoiceTranscript: ((String, Boolean) -> Unit)? = null
     private var instance: OverlayService? = null
 
     fun attach(service: OverlayService?, avatar: ImageView?) {
