@@ -233,6 +233,67 @@
   overflow-y: auto !important;
 }
 </style>
+<style id="komi-onboarding-css">
+#onboarding-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #0b0f17;
+  color: #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+#onboarding-screen.hidden, .onb-page.hidden { display: none !important; }
+.onb-card {
+  width: 100%;
+  max-width: 360px;
+  background: #111827;
+  border: 1px solid #243044;
+  border-radius: 20px;
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.onb-head { display: flex; align-items: center; gap: 12px; }
+.onb-head img {
+  width: 56px; height: 56px; object-fit: contain;
+  border-radius: 14px; background: #0b0f17;
+  border: 1px solid #233863; padding: 4px;
+}
+.onb-title { font-size: 19px; font-weight: 700; color: #f9fafb; }
+.onb-sub { font-size: 12.5px; color: #94a3b8; margin-top: 2px; }
+.onb-step { font-size: 11px; color: #60a5fa; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.onb-field { display: flex; flex-direction: column; gap: 6px; }
+.onb-field label { font-size: 12px; color: #cbd5e1; font-weight: 600; }
+.onb-field input {
+  background: #0b0f17; border: 1px solid #374151;
+  border-radius: 12px; color: #f9fafb;
+  padding: 11px 12px; font-size: 14px; outline: none;
+}
+.onb-field input:focus { border-color: #2563eb; }
+.onb-check {
+  display: flex; align-items: flex-start; gap: 10px;
+  font-size: 12.5px; color: #e5e7eb; line-height: 1.35;
+  background: #0b0f17; border: 1px solid #243044;
+  border-radius: 12px; padding: 10px 12px;
+}
+.onb-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: #2563eb; flex: 0 0 auto; }
+.onb-google-btn, .onb-primary-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  border: none; border-radius: 12px; padding: 12px 14px;
+  font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.onb-google-btn { background: #f9fafb; color: #111827; }
+.onb-primary-btn { background: #2563eb; color: #ffffff; }
+.onb-google-btn:disabled, .onb-primary-btn:disabled { opacity: 0.6; }
+.onb-note { font-size: 11.5px; color: #94a3b8; text-align: center; line-height: 1.35; }
+.onb-err { font-size: 12px; color: #fca5a5; text-align: center; min-height: 16px; }
+</style>
 </head>
 <body>
 <div id="onboarding-screen" class="hidden">
