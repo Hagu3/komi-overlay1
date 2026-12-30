@@ -180,19 +180,19 @@ class MainActivity : AppCompatActivity() {
                         val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
                         val email = JSONObject.quote(googleCred.id)
                         val idToken = JSONObject.quote(googleCred.idToken)
-                        webView.evaluateJavascript(
+                        webView?.evaluateJavascript(
                             "window.komiOnGoogleSignInResult(true, $email, $idToken, '');",
                             null
                         )
                     } else {
-                        webView.evaluateJavascript(
+                        webView?.evaluateJavascript(
                             "window.komiOnGoogleSignInResult(false, '', '', 'Unexpected credential type');",
                             null
                         )
                     }
                 } catch (e: Exception) {
                     val msg = JSONObject.quote(e.localizedMessage ?: "Sign-in cancelled")
-                    webView.evaluateJavascript(
+                    webView?.evaluateJavascript(
                         "window.komiOnGoogleSignInResult(false, '', '', $msg);",
                         null
                     )
