@@ -1032,7 +1032,7 @@ function syncOverlayMood(mood) {
   const BLOCKED_NAMES = new Set([
     "a","an","the","here","ready","fine","okay","ok","sorry","tired","busy",
     "hungry","bored","happy","sad","shy","nervous","thinking","idle","chatting",
-    "going","doing","back","home","alone","good","great","new","old","just"
+    "going","doing","back","home","alone","good","great","new","old","just","not","no","yes","um","uh","ah","sorry","weird","quiet"
   ]);
 
   function normalizeName(raw) {
@@ -1118,7 +1118,8 @@ function syncOverlayMood(mood) {
         ? ` The current user's name is ${name}. Use ${name} naturally when greeting or answering name questions. `
         : " No user name has been saved yet; do not guess or invent one. ";
       const factLine = facts.length ? "Remembered notes: " + facts.join("; ") + "." : "";
-      const rawName = (localStorage.getItem("komi_user_name") || "").trim() || name;
+      let rawName = (localStorage.getItem("komi_user_name") || "").trim() || name;
+      if (/^not$/i.test(rawName)) { localStorage.removeItem("komi_user_name"); rawName = ""; }
       const dob = (localStorage.getItem("komi_user_dob") || "").trim();
       let age = "";
       if (dob) {
@@ -1132,7 +1133,9 @@ function syncOverlayMood(mood) {
         }
       }
       const profParts = [];
-      if (rawName) profParts.push("The user's name is " + rawName + ". Never call them Will.");
+      const safeName = /^not$/i.test(rawName) ? "" : rawName;
+      if (safeName) profParts.push("The user's name is " + safeName + ". Never call them Will or Not. Do not append ', Not.' to sentences.");
+      else profParts.push("Never call the user Will or Not.");
       if (dob) profParts.push("Date of birth: " + dob + (age ? " (age " + age + ")" : "") + ".");
       if (!rawName && !dob) profParts.push("No profile details saved yet; do not guess.");
       return "You are Shouko Komi. " + profParts.join(" ") + " Keep notebook stage directions short (under 8 words), give complete answers, and continue the conversation." + factLine;
