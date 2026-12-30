@@ -791,5 +791,133 @@ function syncOverlayMood(mood) {
 })();
 </script>
 
+<script id="komi-memory-core">
+(function () {
+  const TURNS_KEY = "komi_mem_turns_v2";
+  const FACTS_KEY = "komi_mem_facts_v2";
+  const NAME_KEY  = "komi_user_name";
+
+  function readJson(k, fallback) {
+    try { return JSON.parse(localStorage.getItem(k) || "null") ?? fallback; }
+    catch (_) { return fallback; }
+  }
+  function writeJson(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+  }
+
+  const BLOCKED_NAMES = new Set([
+    "a","an","the","here","ready","fine","okay","ok","sorry","tired","busy",
+    "hungry","bored","happy","sad","shy","nervous","thinking","idle","chatting",
+    "going","doing","back","home","alone","good","great","new","old","just"
+  ]);
+
+  function normalizeName(raw) {
+    const cleaned = String(raw || "")
+      .replace(/[^A-Za-z0-9_ -]/g, " ")
+      .trim()
+      .split(/\s+/)[0] || "";
+    if (cleaned.length < 2 || cleaned.length > 29) return "";
+    if (BLOCKED_NAMES.has(cleaned.toLowerCase())) return "";
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  }
+
+  function extractName(text) {
+    const patterns = [
+      /\b(?:my name is|name'?s)\s+([A-Za-z][A-Za-z0-9_-]{1,28})/i,
+      /\b(?:it'?s|i'?m|i am|this is|call me)\s+([A-Za-z][A-Za-z0-9_-]{1,28})/i
+    ];
+    for (const pat of patterns) {
+      const m = String(text || "").match(pat);
+      if (m && m[1]) {
+        const candidate = normalizeName(m[1]);
+        if (candidate) return candidate;
+      }
+    }
+    return "";
+  }
+
+  window.komiMemory = {
+    getName() {
+      try { return normalizeName(localStorage.getItem(NAME_KEY) || ""); }
+      catch (_) { return ""; }
+    },
+    setName(name) {
+      const clean = normalizeName(name);
+      try {
+        if (clean) localStorage.setItem(NAME_KEY, clean);
+        else localStorage.removeItem(NAME_KEY);
+      } catch (_) {}
+      return clean;
+    },
+    getFacts() { return readJson(FACTS_KEY, []); },
+    getTurns() { return readJson(TURNS_KEY, []); },
+    push(role, text) {
+      const clean = String(text || "").replace(/\s+/g, " ").trim();
+      if (!clean || clean.startsWith("*looks worried* Could not reach Gemini")) return;
+      const turns = readJson(TURNS_KEY, []);
+      turns.push({ role: role === "model" ? "model" : "user", text: clean.slice(0, 1400) });
+      while (turns.length > 40) turns.shift();
+      writeJson(TURNS_KEY, turns);
+
+      if (role === "user") {
+        const detectedName = extractName(clean);
+        if (detectedName) {
+          const prevName = this.getName();
+          this.setName(detectedName);
+          if (prevName && prevName.toLowerCase() !== detectedName.toLowerCase()) {
+            writeJson(TURNS_KEY, [{ role: "user", text: clean.slice(0, 1400) }]);
+          }
+        }
+
+        const facts = readJson(FACTS_KEY, []);
+        const factPatterns = [
+          /\bi am (?:a |an )?(beginner|student|developer|cook|engineer|designer|writer)([^.?!]{0,50})/i,
+          /\bi (?:like|love|prefer|want|need|live in) ([^.?!]{3,70})/i
+        ];
+        for (const pat of factPatterns) {
+          const m = clean.match(pat);
+          if (m) {
+            const fact = m[0].trim().slice(0, 110);
+            if (!facts.includes(fact)) {
+              facts.push(fact);
+              while (facts.length > 20) facts.shift();
+              writeJson(FACTS_KEY, facts);
+            }
+          }
+        }
+      }
+    },
+    buildSystemPrompt() {
+      const name = this.getName();
+      const facts = this.getFacts();
+      const nameLine = name
+        ? ` The current user's name is ${name}. Use ${name} naturally when greeting or answering name questions. `
+        : " No user name has been saved yet; do not guess or invent one. ";
+      const factLine = facts.length ? "Remembered notes: " + facts.join("; ") + "." : "";
+      return "You are Shouko Komi." + nameLine + "Keep notebook stage directions short (under 8 words), give complete answers, and continue the conversation." + factLine;
+    },
+    buildContents(latestText) {
+      const turns = this.getTurns().slice(-16);
+      const out = turns.map(t => ({ role: t.role, parts: [{ text: t.text }] }));
+      const last = out[out.length - 1];
+      if (!last || last.role !== "user" || last.parts?.[0]?.text !== latestText) {
+        out.push({ role: "user", parts: [{ text: latestText }] });
+      }
+      return out;
+    },
+    clearTurns() { localStorage.removeItem(TURNS_KEY); },
+    clearUser() {
+      localStorage.removeItem(TURNS_KEY);
+      localStorage.removeItem(FACTS_KEY);
+      localStorage.removeItem(NAME_KEY);
+    },
+    clearAll() { this.clearUser(); },
+    clear() { this.clearTurns(); }
+  };
+
+  window.komiPushHistory = (role, text) => window.komiMemory.push(role, text);
+  window.komiBuildContents = (latestText) => window.komiMemory.buildContents(latestText);
+})();
+</script>
 </body>
 </html>
