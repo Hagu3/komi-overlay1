@@ -56,6 +56,20 @@ class OverlayService : Service() {
         voiceHandler.postDelayed(sleepRunnable, 5000L)
     }
 
+
+    internal fun pauseVoiceForApp() {
+        voiceHandler.removeCallbacksAndMessages(null)
+        runCatching { wakeRecognizer?.cancel() }
+        runCatching { wakeRecognizer?.destroy() }
+        wakeRecognizer = null
+    }
+
+    internal fun resumeVoiceAfterApp() {
+        if (!voiceDestroyed) {
+            scheduleWakeListen(500L)
+        }
+    }
+
     private fun scheduleWakeListen(delayMs: Long = 400L) {
         voiceHandler.removeCallbacksAndMessages(null)
         if (voiceMode == VoiceMode.AWAKE) resetSleepTimer()
@@ -360,6 +374,9 @@ object OverlayServiceBridge {
             Log.d("KomiBridge", "updateMood -> $key ($assetName) on ${uniqueTargets.size} view(s)")
         }
     }
+
+    fun pauseVoice() { instance?.pauseVoiceForApp() }
+    fun resumeVoice() { instance?.resumeVoiceAfterApp() }
 
     fun updateThoughtText(text: String) {
         val cleaned = text.replace(Regex("\\s+"), " ").trim()

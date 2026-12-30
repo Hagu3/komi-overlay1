@@ -372,7 +372,14 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onError(error: Int) {
                 isListeningVoice = false
-                val q = JSONObject.quote("Voice error code: $error")
+                val friendly = when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH -> "Didn't catch that—try speaking closer to the mic."
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech heard. Tap mic and try again."
+                    SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "Speech service reconnecting—tap mic again."
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Mic is busy—wait a second and retry."
+                    else -> "Voice error code: $error"
+                }
+                val q = JSONObject.quote(friendly)
                 webView?.evaluateJavascript(
                     "if(typeof window.komiOnVoiceError==='function')window.komiOnVoiceError($q);",
                     null
@@ -387,6 +394,18 @@ class MainActivity : AppCompatActivity() {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         sr.startListening(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        OverlayServiceBridge.pauseVoice()
+    }
+
+    override fun onPause() {
+        isListeningVoice = false
+        runCatching { speechRecognizer?.cancel() }
+        super.onPause()
+        OverlayServiceBridge.resumeVoice()
     }
 
     override fun onDestroy() {
