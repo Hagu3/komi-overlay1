@@ -343,6 +343,43 @@
 .onb-note { font-size: 11.5px; color: #94a3b8; text-align: center; line-height: 1.35; }
 .onb-err { font-size: 12px; color: #fca5a5; text-align: center; min-height: 16px; }
 </style>
+<style id="komi-stage-side-by-side">
+  .wrap, .stage-row {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
+  .stage-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    padding: 4px 2px !important;
+  }
+  #komi-avatar {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: 118px !important;
+    height: 180px !important;
+    object-fit: contain !important;
+  }
+  body.komi-chatting #komi-avatar {
+    height: 146px !important;
+    max-width: 104px !important;
+  }
+  #speech, .thought-bubble {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: 100% !important;
+    margin: 4px 0 0 0 !important;
+    padding: 10px 12px !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    overflow: hidden !important;
+  }
+</style>
 </head>
 <body>
 <div id="onboarding-screen" class="hidden">
