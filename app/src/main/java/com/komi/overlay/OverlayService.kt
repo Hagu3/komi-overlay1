@@ -134,7 +134,7 @@ class OverlayService : Service() {
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 handleTranscript(t, true)
                 if (t.isNotBlank()) {
-                    val clean = t.replace(Regex("^\s*komi[,:\s-]*", RegexOption.IGNORE_CASE), "").trim().ifEmpty { t.trim() }
+                    val clean = t.replace(Regex("^\\s*komi[,:\\s-]*", RegexOption.IGNORE_CASE), "").trim().ifEmpty { t.trim() }
                     voiceHandler.post { OverlayServiceBridge.onVoiceTranscript?.invoke(clean, true) }
                 }
                 voiceMode = VoiceMode.SLEEPING
