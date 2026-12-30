@@ -340,41 +340,144 @@ function syncOverlayMood(mood) {
       document.body.classList.toggle("komi-floating", on);
     }
 
+    
+<script id="komi-memory-core">
+(function () {
+  const TURNS_KEY = "komi_mem_turns_v2";
+  const FACTS_KEY = "komi_mem_facts_v2";
+
+  function readJson(k, fallback) {
+    try { return JSON.parse(localStorage.getItem(k) || "null") ?? fallback; }
+    catch (_) { return fallback; }
+  }
+  function writeJson(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+  }
+
+  window.komiMemory = {
+    getFacts() { return readJson(FACTS_KEY, []); },
+    getTurns() { return readJson(TURNS_KEY, []); },
+    push(role, text) {
+      const clean = String(text || "").replace(/\s+/g, " ").trim();
+      if (!clean || clean.startsWith("*looks worried* Could not reach Gemini")) return;
+      const turns = readJson(TURNS_KEY, []);
+      turns.push({ role: role === "model" ? "model" : "user", text: clean.slice(0, 1400) });
+      while (turns.length > 40) turns.shift();
+      writeJson(TURNS_KEY, turns);
+
+      if (role === "user") {
+        const facts = readJson(FACTS_KEY, []);
+        const patterns = [
+          /\bmy name is ([a-z0-9 _-]{2,30})/i,
+          /\bi am (?:a |an )?(beginner|student|developer|cook|engineer)([^.?!]{0,50})/i,
+          /\bi (?:like|love|prefer|want|need) ([^.?!]{3,70})/i
+        ];
+        for (const pat of patterns) {
+          const m = clean.match(pat);
+          if (m) {
+            const fact = m[0].trim().slice(0, 110);
+            if (!facts.includes(fact)) {
+              facts.push(fact);
+              while (facts.length > 20) facts.shift();
+              writeJson(FACTS_KEY, facts);
+            }
+          }
+        }
+      }
+    },
+    buildSystemPrompt() {
+      const facts = this.getFacts();
+      const factLine = facts.length ? " Remembered user notes: " + facts.join("; ") + "." : "";
+      return "You are Shouko Komi. Use at most one short notebook phrase (under 8 words), then give complete, finished, beginner-friendly answers that remember earlier turns." + factLine;
+    },
+    buildContents(latestText) {
+      const turns = this.getTurns().slice(-16);
+      const out = turns.map(t => ({ role: t.role, parts: [{ text: t.text }] }));
+      const last = out[out.length - 1];
+      if (!last || last.role !== "user" || last.parts?.[0]?.text !== latestText) {
+        out.push({ role: "user", parts: [{ text: latestText }] });
+      }
+      return out;
+    },
+    clear() {
+      localStorage.removeItem(TURNS_KEY);
+      localStorage.removeItem(FACTS_KEY);
+    }
+  };
+
+  window.komiPushHistory = function(role, text) {
+    window.komiMemory.push(role, text);
+  };
+  window.komiBuildContents = function(latestText) {
+    return window.komiMemory.buildContents(latestText);
+  };
+})();
+</script>
+
     async function sendToKomi(text) {
       addMsg(text, "user");
-  komiPushHistory("user", text);
+      komiPushHistory("user", text);
       const key = (localStorage.getItem("komi_gemini_key") || "").trim();
       if (!key) {
         const reply = "*holds up notebook* Paste a Gemini API key in Settings first.";
-        speech.textContent = reply; window.komiSyncAll(reply, null);
+        speech.textContent = reply;
+        if (typeof window.komiSyncAll === "function") window.komiSyncAll(reply, null);
         addMsg(reply, "komi");
-  komiPushHistory("model", reply);
         return;
       }
-      speech.textContent = "*scribbling in notebook...*"; window.komiSyncAll("*scribbling in notebook...*", null);
-      try {
-        const res = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(key),
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: "You are Shouko Komi from Komi Can't Communicate. Reply briefly, gently, and expressively using a notebook when shy." }] },
-              contents: komiBuildContents(text)
-            })
+      const thinkingMsg = "*scribbling in notebook...*";
+      speech.textContent = thinkingMsg;
+      if (typeof window.komiSyncAll === "function") window.komiSyncAll(thinkingMsg, "thinking");
+
+      const models = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash"];
+      const contents = komiBuildContents(text);
+      const sysPrompt = window.komiMemory.buildSystemPrompt();
+      let lastErr = "network error";
+      let reply = null;
+
+      for (const model of models) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        try {
+          const res = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key),
+            {
+              method: "POST",
+              signal: controller.signal,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: sysPrompt }] },
+                generationConfig: { maxOutputTokens: 2048 },
+                contents
+              })
+            }
+          );
+          clearTimeout(timer);
+          const data = await res.json();
+          if (!res.ok) {
+            lastErr = data?.error?.message || ("HTTP " + res.status);
+            if (res.status === 503 || res.status === 429 || res.status === 404) continue;
+            break;
           }
-        );
-        const data = await res.json();
-          if (!res.ok) throw new Error(data?.error?.message || ("HTTP " + res.status));
-        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "*nods quietly*";
-        speech.textContent = reply; window.komiSyncAll(reply, null);
-        addMsg(reply, "komi");
-      } catch (e) {
-        const detail = (e?.name === "AbortError" ? "Request timed out after 20s" : String(e?.message || e || "network error")).slice(0, 120);
-          const reply = `*looks worried* Could not reach Gemini right now (${detail}).`;
-        speech.textContent = reply; window.komiSyncAll(reply, null);
-        addMsg(reply, "komi");
+          const parts = data?.candidates?.[0]?.content?.parts || [];
+          const out = parts.map(pt => pt?.text || "").join("").trim();
+          if (out) { reply = out; break; }
+          lastErr = "Empty reply";
+        } catch (e) {
+          clearTimeout(timer);
+          lastErr = (e?.name === "AbortError" ? "Request timed out after 12s" : String(e?.message || e || "network error")).slice(0, 120);
+          if (/503|429|high demand|overloaded|timed out/i.test(lastErr)) continue;
+          break;
+        }
       }
+
+      if (!reply) {
+        reply = `*looks worried* Could not reach Gemini right now (${lastErr}).`;
+      }
+      speech.textContent = reply;
+      if (typeof window.komiSyncAll === "function") window.komiSyncAll(reply, null);
+      addMsg(reply, "komi");
+      komiPushHistory("model", reply);
     }
 
     chatInput.addEventListener("focus", () => {
@@ -457,6 +560,7 @@ function syncOverlayMood(mood) {
 
     document.getElementById("clearChatBtn").addEventListener("click", () => {
       chatLog.innerHTML = "";
+      if (window.komiMemory) window.komiMemory.clear();
       speech.textContent = "*holds up notebook* Ready when you are."; window.komiSyncAll("*holds up notebook* Ready when you are.", null);
       syncChatState();
       backdrop.classList.remove("open");
