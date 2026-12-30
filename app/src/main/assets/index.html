@@ -586,6 +586,30 @@ function syncOverlayMood(mood) {
         }
       }
     },
+
+    getProfile() {
+      const name = (localStorage.getItem("komi_user_name") || "").trim() || this.getName();
+      const dob  = (localStorage.getItem("komi_user_dob") || "").trim();
+      let age = "";
+      if (dob) {
+        const d = new Date(dob + "T00:00:00");
+        if (!isNaN(d.getTime())) {
+          const t = new Date();
+          let a = t.getFullYear() - d.getFullYear();
+          const m = t.getMonth() - d.getMonth();
+          if (m < 0 || (m === 0 && t.getDate() < d.getDate())) a--;
+          if (a >= 0 && a < 130) age = String(a);
+        }
+      }
+      return { name, dob, age };
+    },
+    purgeStaleWill() {
+      const filterWill = arr => (Array.isArray(arr) ? arr.filter(x => !/\bwill\b/i.test(String(x && x.text || x || ""))) : []);
+      try {
+        localStorage.setItem("komi_mem_turns_v2", JSON.stringify(filterWill(JSON.parse(localStorage.getItem("komi_mem_turns_v2") || "[]"))));
+        localStorage.setItem("komi_mem_facts_v2", JSON.stringify(filterWill(JSON.parse(localStorage.getItem("komi_mem_facts_v2") || "[]"))));
+      } catch (_) {}
+    },
     buildSystemPrompt() {
       const facts = this.getFacts();
       const savedName = (localStorage.getItem(NAME_KEY) || "").trim();
@@ -1094,7 +1118,7 @@ function syncOverlayMood(mood) {
         ? ` The current user's name is ${name}. Use ${name} naturally when greeting or answering name questions. `
         : " No user name has been saved yet; do not guess or invent one. ";
       const factLine = facts.length ? "Remembered notes: " + facts.join("; ") + "." : "";
-      return "You are Shouko Komi." + nameLine + "Keep notebook stage directions short (under 8 words), give complete answers, and continue the conversation." + factLine;
+      this.purgeStaleWill(); const prof = this.getProfile(); const profLine = [prof.name ? "User name: " + prof.name + "." : "", prof.dob ? "DOB: " + prof.dob + (prof.age ? " (age " + prof.age + ")" : "") + "." : ""].filter(Boolean).join(" "); return "You are Shouko Komi. " + profLine + " Never call the user Will." + nameLine + "Keep notebook stage directions short (under 8 words), give complete answers, and continue the conversation." + factLine;
     },
     buildContents(latestText) {
       const turns = this.getTurns().slice(-16);
