@@ -242,6 +242,27 @@
   padding: 6px 12px !important;
 }
 
+
+/* === Komi Thought Bubble Right-Edge Fix === */
+* { box-sizing: border-box; }
+.thought-bubble, #thought-bubble, [class*="thought"], [id*="thought"] {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  max-width: calc(100% - 12px) !important;
+  width: auto !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 12px 14px !important;
+}
+.thought-bubble::before, .thought-bubble::after,
+#thought-bubble::before, #thought-bubble::after {
+  box-sizing: border-box;
+}
+
 </style>
 <style id="komi-speech-clamp">
 #speech {
