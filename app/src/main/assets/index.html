@@ -214,7 +214,35 @@
       font-size: 13px;
     }
     .drawer button.primary { background: #2563eb; border-color: #2563eb; }
-  </style>
+  
+/* === Komi UI Clipping Fixes === */
+.thought-bubble, #thought-bubble, [class*="thought"], [id*="thought"] {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  line-height: 1.4 !important;
+  padding-bottom: 12px !important;
+  word-wrap: break-word !important;
+}
+.quick-actions, #quick-actions, [class*="chip-row"], [class*="quick-"] {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  gap: 8px !important;
+  padding: 6px 12px !important;
+  scrollbar-width: none !important;
+}
+.quick-actions::-webkit-scrollbar, #quick-actions::-webkit-scrollbar {
+  display: none !important;
+}
+.quick-actions button, #quick-actions button, .chip, [class*="chip"] {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  padding: 6px 12px !important;
+}
+
+</style>
 <style id="komi-speech-clamp">
 #speech {
   display: -webkit-box !important;
