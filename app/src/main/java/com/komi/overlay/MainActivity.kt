@@ -23,6 +23,14 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.lifecycle.lifecycleScope
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
     private var webView: WebView? = null
@@ -147,6 +155,52 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class KomiBridge {
+    private val googleWebClientId = "105190124279-n6ptgbfadill1rn9j00pu1m90b92ga3e.apps.googleusercontent.com"
+
+    @JavascriptInterface
+    fun startGoogleSignIn() {
+        runOnUiThread {
+            val activity = this@MainActivity
+            val credentialManager = CredentialManager.create(activity)
+            val googleOption = GetSignInWithGoogleOption.Builder(googleWebClientId).build()
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(googleOption)
+                .build()
+
+            lifecycleScope.launch {
+                try {
+                    val result = credentialManager.getCredential(
+                        request = request,
+                        context = activity
+                    )
+                    val credential = result.credential
+                    if (credential is CustomCredential &&
+                        credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                    ) {
+                        val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
+                        val email = JSONObject.quote(googleCred.id)
+                        val idToken = JSONObject.quote(googleCred.idToken)
+                        webView.evaluateJavascript(
+                            "window.komiOnGoogleSignInResult(true, $email, $idToken, '');",
+                            null
+                        )
+                    } else {
+                        webView.evaluateJavascript(
+                            "window.komiOnGoogleSignInResult(false, '', '', 'Unexpected credential type');",
+                            null
+                        )
+                    }
+                } catch (e: Exception) {
+                    val msg = JSONObject.quote(e.localizedMessage ?: "Sign-in cancelled")
+                    webView.evaluateJavascript(
+                        "window.komiOnGoogleSignInResult(false, '', '', $msg);",
+                        null
+                    )
+                }
+            }
+        }
+    }
+
         @JavascriptInterface
         fun updateMood(mood: String) {
             OverlayServiceBridge.updateMood(mood)
