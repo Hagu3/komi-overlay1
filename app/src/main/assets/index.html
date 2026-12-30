@@ -235,6 +235,58 @@
 </style>
 </head>
 <body>
+<div id="onboarding-screen" class="hidden">
+  <!-- PAGE 1: GOOGLE LOGIN -->
+  <div id="onbPage1" class="onb-card onb-page">
+    <div class="onb-step">Step 1 of 2</div>
+    <div class="onb-head">
+      <img src="./happy.png" alt="Komi" />
+      <div>
+        <div class="onb-title">Welcome to Komi</div>
+        <div class="onb-sub">Sign in with Google to get started</div>
+      </div>
+    </div>
+    <button id="onbGoogleBtn" class="onb-google-btn" type="button">
+      <span>Continue with Google</span>
+    </button>
+    <div id="onbErr1" class="onb-err"></div>
+    <div class="onb-note">
+      Each user uses their own Gemini key—no shared developer key is built into this app.
+    </div>
+  </div>
+
+  <!-- PAGE 2: NAME, DOB, 18+, AND USER'S OWN GEMINI KEY -->
+  <div id="onbPage2" class="onb-card onb-page hidden">
+    <div class="onb-step">Step 2 of 2</div>
+    <div class="onb-head">
+      <img src="./shy.png" alt="Komi" />
+      <div>
+        <div class="onb-title">Your Profile</div>
+        <div class="onb-sub" id="onbEmailSub">Confirm details &amp; add your Gemini key</div>
+      </div>
+    </div>
+    <div class="onb-field">
+      <label for="onbName">Your Name</label>
+      <input id="onbName" type="text" placeholder="Enter your name" autocomplete="name" />
+    </div>
+    <div class="onb-field">
+      <label for="onbDob">Date of Birth</label>
+      <input id="onbDob" type="date" />
+    </div>
+    <div class="onb-field">
+      <label for="onbApiKey">Your Gemini API Key (<a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" style="color:#60a5fa;">Get free key</a>)</label>
+      <input id="onbApiKey" type="password" placeholder="Paste your own AIza... key" autocomplete="off" />
+    </div>
+    <label class="onb-check" for="onbAdultCheck">
+      <input id="onbAdultCheck" type="checkbox" />
+      <span>I confirm that I am <strong>18 years or older</strong>.</span>
+    </label>
+    <button id="onbFinishBtn" class="onb-primary-btn" type="button">Start Chatting</button>
+    <div id="onbErr2" class="onb-err"></div>
+  </div>
+</div>
+<!-- END KOMI ONBOARDING -->
+
   <div class="wrap">
     <div class="app-title">Komi Overlay</div>
 
@@ -919,5 +971,142 @@ function syncOverlayMood(mood) {
   window.komiBuildContents = (latestText) => window.komiMemory.buildContents(latestText);
 })();
 </script>
+<script id="komi-onboarding-js">
+(function () {
+  const screen = document.getElementById("onboarding-screen");
+  const page1  = document.getElementById("onbPage1");
+  const page2  = document.getElementById("onbPage2");
+  const gBtn   = document.getElementById("onbGoogleBtn");
+  const err1   = document.getElementById("onbErr1");
+  const emailSub = document.getElementById("onbEmailSub");
+  const nameEl = document.getElementById("onbName");
+  const dobEl  = document.getElementById("onbDob");
+  const keyEl  = document.getElementById("onbApiKey");
+  const chkEl  = document.getElementById("onbAdultCheck");
+  const fBtn   = document.getElementById("onbFinishBtn");
+  const err2   = document.getElementById("onbErr2");
+
+  function isAdult(dobStr) {
+    const d = new Date(dobStr + "T00:00:00");
+    if (isNaN(d.getTime())) return false;
+    const today = new Date();
+    let age = today.getFullYear() - d.getFullYear();
+    const m = today.getMonth() - d.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
+    return age >= 18;
+  }
+
+  function showPage(num) {
+    page1.classList.toggle("hidden", num !== 1);
+    page2.classList.toggle("hidden", num !== 2);
+  }
+
+  function hasSignedIn() {
+    return localStorage.getItem("komi_google_signed_in") === "1";
+  }
+
+  function hasProfile() {
+    return Boolean(
+      (localStorage.getItem("komi_user_name") || "").trim() &&
+      (localStorage.getItem("komi_user_dob") || "").trim() &&
+      (localStorage.getItem("komi_gemini_key") || "").trim() &&
+      localStorage.getItem("komi_user_18plus") === "1"
+    );
+  }
+
+  function showIfNeeded() {
+    if (hasSignedIn() && hasProfile()) {
+      screen.classList.add("hidden");
+      return;
+    }
+    screen.classList.remove("hidden");
+    if (hasSignedIn()) {
+      const email = localStorage.getItem("komi_google_email") || "";
+      if (email) emailSub.textContent = "Signed in as " + email;
+      nameEl.value = localStorage.getItem("komi_user_name") || "";
+      dobEl.value  = localStorage.getItem("komi_user_dob") || "";
+      keyEl.value  = localStorage.getItem("komi_gemini_key") || "";
+      chkEl.checked = localStorage.getItem("komi_user_18plus") === "1";
+      showPage(2);
+    } else {
+      showPage(1);
+    }
+  }
+
+  window.komiOnGoogleSignInResult = function (ok, email, idToken, errorMsg) {
+    gBtn.disabled = false;
+    gBtn.textContent = "Continue with Google";
+    if (!ok) {
+      err1.textContent = errorMsg || "Google Sign-In was cancelled.";
+      return;
+    }
+    localStorage.setItem("komi_google_signed_in", "1");
+    if (email) {
+      localStorage.setItem("komi_google_email", email);
+      emailSub.textContent = "Signed in as " + email;
+    }
+    if (idToken) localStorage.setItem("komi_google_id_token", idToken);
+    showPage(2);
+  };
+
+  gBtn.addEventListener("click", () => {
+    err1.textContent = "";
+    if (window.KomiOverlay && typeof window.KomiOverlay.startGoogleSignIn === "function") {
+      gBtn.disabled = true;
+      gBtn.textContent = "Signing in...";
+      window.KomiOverlay.startGoogleSignIn();
+    } else {
+      err1.textContent = "Native Google Sign-In bridge not wired yet.";
+    }
+  });
+
+  fBtn.addEventListener("click", () => {
+    err2.textContent = "";
+    const name = nameEl.value.trim();
+    const dob  = dobEl.value.trim();
+    const key  = keyEl.value.trim();
+    if (name.length < 2) {
+      err2.textContent = "Please enter your name.";
+      return;
+    }
+    if (!dob) {
+      err2.textContent = "Please select your date of birth.";
+      return;
+    }
+    if (!isAdult(dob)) {
+      err2.textContent = "You must be 18 or older to use this app.";
+      return;
+    }
+    if (!chkEl.checked) {
+      err2.textContent = "Please tick the 18+ confirmation box.";
+      return;
+    }
+    if (!key) {
+      err2.textContent = "Please paste your own Gemini API key.";
+      return;
+    }
+
+    localStorage.setItem("komi_user_name", name);
+    localStorage.setItem("komi_user_dob", dob);
+    localStorage.setItem("komi_gemini_key", key);
+    localStorage.setItem("komi_user_18plus", "1");
+    if (window.komiMemory && typeof window.komiMemory.setName === "function") {
+      window.komiMemory.setName(name);
+    }
+    screen.classList.add("hidden");
+    if (typeof window.komiSyncAll === "function") {
+      window.komiSyncAll(`*smiles warmly* Welcome, ${name}!`, "happy");
+    }
+  });
+
+  window.komiOpenOnboarding = function () {
+    screen.classList.remove("hidden");
+    showPage(hasSignedIn() ? 2 : 1);
+  };
+
+  showIfNeeded();
+})();
+</script>
+
 </body>
 </html>
