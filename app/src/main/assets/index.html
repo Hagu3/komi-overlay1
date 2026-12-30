@@ -344,6 +344,7 @@ function syncOverlayMood(mood) {
 (function () {
   const TURNS_KEY = "komi_mem_turns_v2";
   const FACTS_KEY = "komi_mem_facts_v2";
+  const NAME_KEY = "komi_user_name";
 
   function readJson(k, fallback) {
     try { return JSON.parse(localStorage.getItem(k) || "null") ?? fallback; }
@@ -373,6 +374,7 @@ function syncOverlayMood(mood) {
         ];
         for (const pat of patterns) {
           const m = clean.match(pat);
+          if (m && m[1] && /name is|it'?s|i'?m|call me/i.test(pat.source)) { try { localStorage.setItem(NAME_KEY, m[1].trim()); } catch (_) {} }
           if (m) {
             const fact = m[0].trim().slice(0, 110);
             if (!facts.includes(fact)) {
@@ -386,6 +388,8 @@ function syncOverlayMood(mood) {
     },
     buildSystemPrompt() {
       const facts = this.getFacts();
+      const savedName = (localStorage.getItem(NAME_KEY) || "").trim();
+      if (savedName && !facts.some(f => f.toLowerCase().includes(savedName.toLowerCase()))) facts.unshift("user name is " + savedName);
       const factLine = facts.length ? " Remembered user notes: " + facts.join("; ") + "." : "";
       return "You are Shouko Komi. Use at most one short notebook phrase (under 8 words), then give complete, finished, beginner-friendly answers that remember earlier turns." + factLine;
     },
@@ -398,9 +402,15 @@ function syncOverlayMood(mood) {
       }
       return out;
     },
-    clear() {
+    clearTurns() {
+      localStorage.removeItem(TURNS_KEY);
+    },
+    clearAll() {
       localStorage.removeItem(TURNS_KEY);
       localStorage.removeItem(FACTS_KEY);
+    },
+    clear() {
+      this.clearTurns();
     }
   };
 
@@ -558,7 +568,7 @@ function syncOverlayMood(mood) {
 
     document.getElementById("clearChatBtn").addEventListener("click", () => {
       chatLog.innerHTML = "";
-      if (window.komiMemory) window.komiMemory.clear();
+      if (window.komiMemory) window.komiMemory.clearTurns();
       speech.textContent = "*holds up notebook* Ready when you are."; window.komiSyncAll("*holds up notebook* Ready when you are.", null);
       syncChatState();
       backdrop.classList.remove("open");
