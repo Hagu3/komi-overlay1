@@ -582,7 +582,7 @@ function syncOverlayMood(mood) {
         ];
         for (const pat of patterns) {
           const m = clean.match(pat);
-          if (m && m[1] && /name is|it'?s|i'?m|call me/i.test(pat.source)) { try { localStorage.setItem(NAME_KEY, m[1].trim()); } catch (_) {} }
+          if (m && m[1] && /my name is|call me/i.test(pat.source)) { try { localStorage.setItem(NAME_KEY, m[1].trim()); } catch (_) {} }
           if (m) {
             const fact = m[0].trim().slice(0, 110);
             if (!facts.includes(fact)) {
@@ -1056,7 +1056,7 @@ function syncOverlayMood(mood) {
   function extractName(text) {
     const patterns = [
       /\b(?:my name is|name'?s)\s+([A-Za-z][A-Za-z0-9_-]{1,28})/i,
-      /\b(?:it'?s|i'?m|i am|this is|call me)\s+([A-Za-z][A-Za-z0-9_-]{1,28})/i
+      /\b(?:call me)\s+([A-Za-z][A-Za-z0-9_-]{1,28})/i
     ];
     for (const pat of patterns) {
       const m = String(text || "").match(pat);
