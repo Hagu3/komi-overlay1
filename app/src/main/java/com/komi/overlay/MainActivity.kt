@@ -7,6 +7,8 @@ import android.os.Build
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -44,6 +46,8 @@ class MainActivity : AppCompatActivity() {
     private var pendingFloat = false
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListeningVoice = false
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,6 +104,12 @@ class MainActivity : AppCompatActivity() {
         container.addView(wv)
         setContentView(container)
         webView = wv
+        tts = TextToSpeech(this) { status ->
+            ttsReady = (status == TextToSpeech.SUCCESS)
+            if (ttsReady) {
+                runCatching { tts?.language = Locale.US }
+            }
+        }
         OverlayServiceBridge.onVoiceTranscript = { text, isFinal ->
             runOnUiThread {
                 val q = JSONObject.quote(text)
@@ -288,6 +298,35 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+
+        @JavascriptInterface
+        fun speak(text: String, isOverlay: Boolean) {
+            runOnUiThread {
+                val cleaned = text
+                    .replace(Regex("\\[[^\\]]*\\]"), " ")
+                    .replace(Regex("\\*[^*]*\\*"), " ")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                if (cleaned.isEmpty()) return@runOnUiThread
+                if (isOverlay) {
+                    OverlayServiceBridge.speakOverlay(cleaned)
+                } else {
+                    if (!ttsReady) return@runOnUiThread
+                    runCatching {
+                        tts?.speak(cleaned, TextToSpeech.QUEUE_FLUSH, null, "komi_app_tts")
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun stopSpeaking() {
+            runOnUiThread {
+                runCatching { tts?.stop() }
+                OverlayServiceBridge.stopOverlaySpeech()
+            }
+        }
+
         @JavascriptInterface
         fun getBattery(): String {
             val result = readBatteryStatus()
@@ -422,6 +461,8 @@ class MainActivity : AppCompatActivity() {
         isListeningVoice = false
         runCatching { speechRecognizer?.destroy() }
         speechRecognizer = null
+        runCatching { tts?.stop(); tts?.shutdown() }
+        tts = null
         super.onDestroy()
     }
 

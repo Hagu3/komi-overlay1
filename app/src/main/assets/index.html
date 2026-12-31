@@ -482,6 +482,14 @@
         <button id="floatBtn" type="button">OFF</button>
       </div>
       <div class="row">
+        <span>In-App Voice</span>
+        <button id="appVoiceBtn" type="button">ON</button>
+      </div>
+      <div class="row">
+        <span>Overlay Voice</span>
+        <button id="overlayVoiceBtn" type="button">OFF</button>
+      </div>
+      <div class="row">
         <span>Chat History</span>
         <button id="clearChatBtn" type="button">Clear Chat</button>
       </div>
@@ -1344,5 +1352,70 @@ function syncOverlayMood(mood) {
   };
 })();
 </script>
+
+<script id="komi-tts-step2">
+(function () {
+  const APP_KEY = "komi_voice_app_on";
+  const OVL_KEY = "komi_voice_overlay_on";
+  const appBtn = document.getElementById("appVoiceBtn");
+  const ovlBtn = document.getElementById("overlayVoiceBtn");
+
+  function appOn() {
+    const v = localStorage.getItem(APP_KEY);
+    return v === null ? true : v === "1";
+  }
+  function ovlOn() {
+    return localStorage.getItem(OVL_KEY) === "1";
+  }
+  function render() {
+    if (appBtn) appBtn.textContent = appOn() ? "ON" : "OFF";
+    if (ovlBtn) ovlBtn.textContent = ovlOn() ? "ON" : "OFF";
+  }
+  if (appBtn) appBtn.addEventListener("click", () => {
+    localStorage.setItem(APP_KEY, appOn() ? "0" : "1");
+    render();
+  });
+  if (ovlBtn) ovlBtn.addEventListener("click", () => {
+    localStorage.setItem(OVL_KEY, ovlOn() ? "0" : "1");
+    render();
+  });
+  render();
+
+  window.komiSpeakReply = function (text, isOverlay) {
+    if (!(isOverlay ? ovlOn() : appOn())) return;
+    const clean = String(text || "")
+      .replace(/\[[^\]]*\]/g, " ")
+      .replace(/\*[^*]*\*/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!clean || clean.startsWith("Could not reach Gemini")) return;
+    try {
+      if (window.KomiOverlay && typeof window.KomiOverlay.speak === "function") {
+        window.KomiOverlay.speak(clean, Boolean(isOverlay));
+      }
+    } catch (_) {}
+  };
+
+  let lastSpoken = "";
+  const origSync = window.komiSyncAll;
+  if (typeof origSync === "function") {
+    window.komiSyncAll = function (text, explicitMood) {
+      origSync(text, explicitMood);
+      const raw = String(text || "").trim();
+      if (
+        !raw ||
+        raw === lastSpoken ||
+        raw.startsWith("*scribbling") ||
+        raw.startsWith("*looks worried*") ||
+        raw.includes("Paste a Gemini API key")
+      ) return;
+      lastSpoken = raw;
+      const floatingOn = localStorage.getItem("komi_float_on") === "ON";
+      window.komiSpeakReply(raw, floatingOn);
+    };
+  }
+})();
+</script>
+
 </body>
 </html>

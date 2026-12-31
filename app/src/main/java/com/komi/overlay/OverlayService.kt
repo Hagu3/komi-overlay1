@@ -17,6 +17,8 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
@@ -41,6 +43,8 @@ class OverlayService : Service() {
     private var voiceMode = VoiceMode.SLEEPING
     private var wakeRecognizer: SpeechRecognizer? = null
     private var voiceDestroyed = false
+    private var overlayTts: TextToSpeech? = null
+    private var overlayTtsReady = false
     private val voiceHandler = Handler(Looper.getMainLooper())
     private val sleepRunnable = Runnable {
         if (!voiceDestroyed && voiceMode == VoiceMode.AWAKE) {
@@ -67,7 +71,19 @@ class OverlayService : Service() {
         startWakeRecognizer()
     }
 
+    internal fun speakText(text: String) {
+        if (!overlayTtsReady || text.isBlank()) return
+        runCatching {
+            overlayTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "komi_overlay_tts")
+        }
+    }
+
+    internal fun stopSpeech() {
+        runCatching { overlayTts?.stop() }
+    }
+
     internal fun pauseVoiceForApp() {
+        stopSpeech()
         voiceHandler.removeCallbacksAndMessages(null)
         runCatching { wakeRecognizer?.cancel() }
         runCatching { wakeRecognizer?.destroy() }
@@ -278,6 +294,12 @@ class OverlayService : Service() {
         runCatching { windowManager?.addView(thought, thoughtLp) }
 
         OverlayServiceBridge.attach(this, avatar)
+        overlayTts = TextToSpeech(this) { status ->
+            overlayTtsReady = (status == TextToSpeech.SUCCESS)
+            if (overlayTtsReady) {
+                runCatching { overlayTts?.language = Locale.US }
+            }
+        }
         voiceDestroyed = false
         voiceMode = VoiceMode.SLEEPING
         // Mic stays OFF until user taps the floating avatar
@@ -302,6 +324,8 @@ class OverlayService : Service() {
         voiceHandler.removeCallbacksAndMessages(null)
         runCatching { wakeRecognizer?.destroy() }
         wakeRecognizer = null
+        runCatching { overlayTts?.stop(); overlayTts?.shutdown() }
+        overlayTts = null
         OverlayServiceBridge.attach(null, null)
         rootView?.let { runCatching { windowManager?.removeView(it) } }
         thoughtView?.let { runCatching { windowManager?.removeView(it) } }
@@ -407,6 +431,8 @@ object OverlayServiceBridge {
         }
     }
 
+    fun speakOverlay(text: String) { instance?.speakText(text) }
+    fun stopOverlaySpeech() { instance?.stopSpeech() }
     fun pauseVoice() { instance?.pauseVoiceForApp() }
     fun resumeVoice() { instance?.resumeVoiceAfterApp() }
 
