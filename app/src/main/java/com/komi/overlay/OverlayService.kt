@@ -58,12 +58,12 @@ class OverlayService : Service() {
 
     private fun resetSleepTimer() {
         voiceHandler.removeCallbacks(sleepRunnable)
-        voiceHandler.postDelayed(sleepRunnable, 5000L)
+        voiceHandler.postDelayed(sleepRunnable, 12000L)
     }
-
 
     internal fun wakeOnTap() {
         if (voiceDestroyed) return
+        runCatching { stopSpeech() }
         voiceMode = VoiceMode.AWAKE
         OverlayServiceBridge.updateMood("surprised", force = true)
         OverlayServiceBridge.updateThoughtText("*perks up* Listening...")
@@ -95,6 +95,7 @@ class OverlayService : Service() {
     }
 
     private fun scheduleWakeListen(delayMs: Long = 400L) {
+        voiceHandler.removeCallbacks(sleepRunnable)
         voiceHandler.removeCallbacksAndMessages(null)
         if (voiceMode == VoiceMode.AWAKE) resetSleepTimer()
         voiceHandler.postDelayed({ startWakeRecognizer() }, delayMs)
@@ -128,7 +129,7 @@ class OverlayService : Service() {
                 if (text.isEmpty()) return
                 val lower = text.lowercase()
                 if (voiceMode == VoiceMode.SLEEPING) {
-                    if (Regex("\bkomi\b").containsMatchIn(lower)) {
+                    if (Regex("\\bkomi\\b").containsMatchIn(lower)) {
                         voiceMode = VoiceMode.AWAKE
                         OverlayServiceBridge.updateMood("surprised", force = true)
                         OverlayServiceBridge.updateThoughtText("*perks up* Yes? Listening...")
@@ -161,15 +162,19 @@ class OverlayService : Service() {
 
             override fun onError(error: Int) {
                 if (voiceDestroyed) return
-                val backoff = when (error) {
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1200L
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 300L
-                    else -> 1000L
+                val transient = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                if (transient && voiceMode == VoiceMode.AWAKE) {
+                    val delay = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200L else 450L
+                    OverlayServiceBridge.updateThoughtText("*tilts head* Still listening...")
+                    scheduleWakeListen(delay)
+                    return
                 }
                 voiceMode = VoiceMode.SLEEPING
                 voiceHandler.removeCallbacks(sleepRunnable)
                 OverlayServiceBridge.updateMood("sleepy", force = true)
-                OverlayServiceBridge.updateThoughtText("*yawns and sleeps* Tap Komi to talk.")
+                OverlayServiceBridge.updateThoughtText("*yawns and sleeps* Tap Komi to talk. (err $error)")
                 runCatching { wakeRecognizer?.destroy() }
                 wakeRecognizer = null
             }
@@ -181,6 +186,8 @@ class OverlayService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1400L)
         }
         runCatching { sr.startListening(intent) }.onFailure { scheduleWakeListen(1500L) }
     }
