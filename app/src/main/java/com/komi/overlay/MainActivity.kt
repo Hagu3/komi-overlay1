@@ -1,43 +1,47 @@
 package com.komi.overlay
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.os.Build
+import android.hardware.camera2.CameraManager
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
-import java.util.Locale
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.content.Context
-import android.hardware.camera2.CameraManager
-import android.os.BatteryManager
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.webkit.WebViewAssetLoader
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.lifecycle.lifecycleScope
+import androidx.webkit.WebViewAssetLoader
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -48,6 +52,8 @@ class MainActivity : AppCompatActivity() {
     private var isListeningVoice = false
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingAutoVoiceRunnable: Runnable? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,7 +76,7 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             overScrollMode = WebView.OVER_SCROLL_NEVER
-            setOnScrollChangeListener { v, scrollX, scrollY, _, _ ->
+            setOnScrollChangeListener { v, _, scrollY, _, _ ->
                 if (scrollY != 0) v.scrollTo(0, 0)
             }
             setBackgroundColor(android.graphics.Color.parseColor("#0b0f17"))
@@ -90,8 +96,8 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    val moodJson = org.json.JSONObject.quote(OverlayServiceBridge.lastMood)
-                    val thoughtJson = org.json.JSONObject.quote(OverlayServiceBridge.lastThought)
+                    val moodJson = JSONObject.quote(OverlayServiceBridge.lastMood)
+                    val thoughtJson = JSONObject.quote(OverlayServiceBridge.lastThought)
                     view.evaluateJavascript(
                         "if(typeof window.komiSyncFromNative==='function')window.komiSyncFromNative($moodJson,$thoughtJson);",
                         null
@@ -104,12 +110,14 @@ class MainActivity : AppCompatActivity() {
         container.addView(wv)
         setContentView(container)
         webView = wv
+
         tts = TextToSpeech(this) { status ->
             ttsReady = (status == TextToSpeech.SUCCESS)
             if (ttsReady) {
                 runCatching { tts?.language = Locale.US }
             }
         }
+
         OverlayServiceBridge.onVoiceTranscript = { text, isFinal ->
             runOnUiThread {
                 val q = JSONObject.quote(text)
@@ -129,8 +137,31 @@ class MainActivity : AppCompatActivity() {
             wv.post { wv.scrollTo(0, 0) }
             insets
         }
+
+        handleAutoVoiceIntent(intent)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAutoVoiceIntent(intent)
+    }
+
+    private fun handleAutoVoiceIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("komi_auto_voice", false) == true) {
+            intent.removeExtra("komi_auto_voice")
+            pendingAutoVoiceRunnable?.let { mainHandler.removeCallbacks(it) }
+            val r = Runnable {
+                if (!isFinishing && !isDestroyed) {
+                    KomiBridge().startVoiceInput()
+                }
+            }
+            pendingAutoVoiceRunnable = r
+            mainHandler.postDelayed(r, 500L)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_OVERLAY) {
@@ -151,6 +182,7 @@ class MainActivity : AppCompatActivity() {
                 pendingFloat = true
                 syncJs(false)
                 runCatching {
+                    @Suppress("DEPRECATION")
                     startActivityForResult(
                         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
                         REQ_OVERLAY
@@ -184,51 +216,51 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class KomiBridge {
-    private val googleWebClientId = "105190124279-n6ptgbfadill1rn9j00pu1m90b92ga3e.apps.googleusercontent.com"
+        private val googleWebClientId = "105190124279-n6ptgbfadill1rn9j00pu1m90b92ga3e.apps.googleusercontent.com"
 
-    @JavascriptInterface
-    fun startGoogleSignIn() {
-        runOnUiThread {
-            val activity = this@MainActivity
-            val credentialManager = CredentialManager.create(activity)
-            val googleOption = GetSignInWithGoogleOption.Builder(googleWebClientId).build()
-            val request = GetCredentialRequest.Builder()
-                .addCredentialOption(googleOption)
-                .build()
+        @JavascriptInterface
+        fun startGoogleSignIn() {
+            runOnUiThread {
+                val activity = this@MainActivity
+                val credentialManager = CredentialManager.create(activity)
+                val googleOption = GetSignInWithGoogleOption.Builder(googleWebClientId).build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleOption)
+                    .build()
 
-            lifecycleScope.launch {
-                try {
-                    val result = credentialManager.getCredential(
-                        request = request,
-                        context = activity
-                    )
-                    val credential = result.credential
-                    if (credential is CustomCredential &&
-                        credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-                    ) {
-                        val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
-                        val email = JSONObject.quote(googleCred.id)
-                        val idToken = JSONObject.quote(googleCred.idToken)
-                        webView?.evaluateJavascript(
-                            "window.komiOnGoogleSignInResult(true, $email, $idToken, '');",
-                            null
+                lifecycleScope.launch {
+                    try {
+                        val result = credentialManager.getCredential(
+                            request = request,
+                            context = activity
                         )
-                    } else {
+                        val credential = result.credential
+                        if (credential is CustomCredential &&
+                            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                        ) {
+                            val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
+                            val email = JSONObject.quote(googleCred.id)
+                            val idToken = JSONObject.quote(googleCred.idToken)
+                            webView?.evaluateJavascript(
+                                "window.komiOnGoogleSignInResult(true, $email, $idToken, '');",
+                                null
+                            )
+                        } else {
+                            webView?.evaluateJavascript(
+                                "window.komiOnGoogleSignInResult(false, '', '', 'Unexpected credential type');",
+                                null
+                            )
+                        }
+                    } catch (e: Exception) {
+                        val msg = JSONObject.quote(e.localizedMessage ?: "Sign-in cancelled")
                         webView?.evaluateJavascript(
-                            "window.komiOnGoogleSignInResult(false, '', '', 'Unexpected credential type');",
+                            "window.komiOnGoogleSignInResult(false, '', '', $msg);",
                             null
                         )
                     }
-                } catch (e: Exception) {
-                    val msg = JSONObject.quote(e.localizedMessage ?: "Sign-in cancelled")
-                    webView?.evaluateJavascript(
-                        "window.komiOnGoogleSignInResult(false, '', '', $msg);",
-                        null
-                    )
                 }
             }
         }
-    }
 
         @JavascriptInterface
         fun updateMood(mood: String) {
@@ -249,13 +281,13 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setTorch(enabled: Boolean): String {
             var result = ""
-            val latch = java.util.concurrent.CountDownLatch(1)
+            val latch = CountDownLatch(1)
             runOnUiThread {
                 result = setTorchEnabled(enabled)
                 Toast.makeText(this@MainActivity, result, Toast.LENGTH_SHORT).show()
                 latch.countDown()
             }
-            latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+            latch.await(2, TimeUnit.SECONDS)
             return result
         }
 
@@ -267,7 +299,6 @@ class MainActivity : AppCompatActivity() {
             }
             return result
         }
-
 
         @JavascriptInterface
         fun startVoiceInput() {
@@ -297,7 +328,6 @@ class MainActivity : AppCompatActivity() {
                 runCatching { speechRecognizer?.stopListening() }
             }
         }
-
 
         @JavascriptInterface
         fun speak(text: String, isOverlay: Boolean) {
@@ -337,7 +367,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-
     private fun setTorchEnabled(enabled: Boolean): String {
         return runCatching {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -376,7 +405,6 @@ class MainActivity : AppCompatActivity() {
         }.getOrElse { "Battery error: ${it.message}" }
     }
 
-
     private fun beginSpeechRecognition() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             webView?.evaluateJavascript(
@@ -385,7 +413,7 @@ class MainActivity : AppCompatActivity() {
             )
             return
         }
-        speechRecognizer?.destroy()
+        runCatching { speechRecognizer?.destroy() }
         val sr = SpeechRecognizer.createSpeechRecognizer(this)
         speechRecognizer = sr
         isListeningVoice = true
@@ -442,7 +470,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
-        sr.startListening(intent)
+        runCatching { sr.startListening(intent) }
     }
 
     override fun onResume() {
@@ -452,6 +480,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         isListeningVoice = false
+        pendingAutoVoiceRunnable?.let { mainHandler.removeCallbacks(it) }
         runCatching { speechRecognizer?.cancel() }
         super.onPause()
         OverlayServiceBridge.resumeVoice()
@@ -459,6 +488,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         isListeningVoice = false
+        pendingAutoVoiceRunnable?.let { mainHandler.removeCallbacks(it) }
         runCatching { speechRecognizer?.destroy() }
         speechRecognizer = null
         runCatching { tts?.stop(); tts?.shutdown() }
