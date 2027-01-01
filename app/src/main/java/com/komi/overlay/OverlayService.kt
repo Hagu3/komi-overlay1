@@ -41,6 +41,7 @@ class OverlayService : Service() {
 
     private enum class VoiceMode { SLEEPING, AWAKE }
     private var voiceMode = VoiceMode.SLEEPING
+    private var disconnectRetries = 0
     private var wakeRecognizer: SpeechRecognizer? = null
     private var voiceDestroyed = false
     private var overlayTts: TextToSpeech? = null
@@ -66,11 +67,7 @@ class OverlayService : Service() {
         runCatching { stopSpeech() }
         OverlayServiceBridge.updateMood("surprised", force = true)
         OverlayServiceBridge.updateThoughtText("*perks up* Listening in chat...")
-        val launch = Intent(this@OverlayService, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra("komi_auto_voice", true)
-        }
-        runCatching { startActivity(launch) }
+        startWakeRecognizer()
     }
 
     internal fun speakText(text: String) {
@@ -167,8 +164,22 @@ class OverlayService : Service() {
                 val transient = error == SpeechRecognizer.ERROR_NO_MATCH ||
                     error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
                     error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                if (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED && voiceMode == VoiceMode.AWAKE) {
+                    disconnectRetries++
+                    if (disconnectRetries <= 4) {
+                        val delay = (disconnectRetries * 800L).coerceAtMost(3200L)
+                        runCatching { wakeRecognizer?.destroy() }
+                        wakeRecognizer = null
+                        OverlayServiceBridge.updateMood("thinking", force = false)
+                        OverlayServiceBridge.updateThoughtText("*holds up notebook* Listening...")
+                        scheduleWakeListen(delay)
+                        return
+                    }
+                }
                 if (transient && voiceMode == VoiceMode.AWAKE) {
                     val delay = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200L else 450L
+                    runCatching { wakeRecognizer?.destroy() }
+                    wakeRecognizer = null
                     OverlayServiceBridge.updateThoughtText("*tilts head* Still listening...")
                     scheduleWakeListen(delay)
                     return
@@ -176,7 +187,7 @@ class OverlayService : Service() {
                 voiceMode = VoiceMode.SLEEPING
                 voiceHandler.removeCallbacks(sleepRunnable)
                 OverlayServiceBridge.updateMood("sleepy", force = true)
-                OverlayServiceBridge.updateThoughtText("*yawns and sleeps* Tap Komi to talk. (err $error)")
+                OverlayServiceBridge.updateThoughtText("*yawns and sleeps* Tap Komi to talk.")
                 runCatching { wakeRecognizer?.destroy() }
                 wakeRecognizer = null
             }
