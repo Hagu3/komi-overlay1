@@ -64,11 +64,13 @@ class OverlayService : Service() {
     internal fun wakeOnTap() {
         if (voiceDestroyed) return
         runCatching { stopSpeech() }
-        voiceMode = VoiceMode.AWAKE
         OverlayServiceBridge.updateMood("surprised", force = true)
-        OverlayServiceBridge.updateThoughtText("*perks up* Listening...")
-        resetSleepTimer()
-        startWakeRecognizer()
+        OverlayServiceBridge.updateThoughtText("*perks up* Listening in chat...")
+        val launch = Intent(this@OverlayService, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("komi_auto_voice", true)
+        }
+        runCatching { startActivity(launch) }
     }
 
     internal fun speakText(text: String) {
